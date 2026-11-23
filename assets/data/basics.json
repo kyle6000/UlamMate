@@ -1,0 +1,338 @@
+[
+  {
+    "id": "perfect-rice",
+    "title": "How to Cook Perfect Rice",
+    "subtitle": "Fluffy, tender steamed white rice without burning or turning mushy",
+    "icon": "water-outline",
+    "category": "Fundamentals",
+    "readTime": "3 min read",
+    "overview": "In a Filipino home, rice is life. Cooking white rice (Sinandomeng, Dinorado, or Jasmine) without a rice cooker is an essential kitchen skill. The secret is the 1:1.2 water ratio and never lifting the lid while simmering on low heat.",
+    "keyTakeaways": [
+      "Wash rice gently 2 times until water is slightly cloudy, not crystal clear (preserves nutrients).",
+      "The classic 'knuckle rule' (first finger crease) works reliably for 2 to 4 cups of rice.",
+      "Once boiling, turn heat to lowest setting and DO NOT lift the lid for 12 minutes."
+    ],
+    "steps": [
+      {
+        "stepNumber": 1,
+        "title": "Measure and Rinse",
+        "instruction": "Measure 2 cups of raw white rice into your pot. Fill with cold tap water, swirl gently with your fingers, and tilt the pot to drain. Repeat once more. Avoid scrub-washing aggressively as it can break the grains.",
+        "heatLevel": "Off",
+        "tip": "Save the cloudy rice wash (hugas-bigas) in a bowl—it makes an amazing rich soup base for Sinigang or Tinola!"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Measure Water (The 1:1.2 Ratio or Finger Trick)",
+        "instruction": "Add 2 1/4 cups of clean water for 2 cups of rice. Alternatively, rest the tip of your index finger on top of the leveled rice; water should reach exactly your first knuckle crease.",
+        "heatLevel": "Off",
+        "tip": "If your rice is newly harvested (malagkit/bago), use slightly less water. If old stock (laon), use a splash more."
+      },
+      {
+        "stepNumber": 3,
+        "title": "Bring to a Rolling Boil",
+        "instruction": "Place the uncovered pot over medium-high heat. Wait 4–6 minutes until bubbles rapidly roll across the entire surface and the water level drops to just above the rice surface.",
+        "heatLevel": "Medium-High",
+        "tip": "Don't walk away during this stage so it doesn't boil over and mess up your stove."
+      },
+      {
+        "stepNumber": 4,
+        "title": "Cover & Low Simmer",
+        "instruction": "Cover the pot with a tight-fitting lid. Immediately drop the flame to the absolute LOWEST possible setting. Set a timer for 12 minutes. Resist any urge to peek!",
+        "heatLevel": "Low",
+        "tip": "Lifting the lid releases essential trapped steam, which causes uneven, hard uncooked grains."
+      },
+      {
+        "stepNumber": 5,
+        "title": "Rest & Fluff with Fork",
+        "instruction": "Turn off the heat. Keep covered and let the residual steam finish cooking for 5 minutes. Remove the lid and gently fluff from the edges with a fork or rice paddle.",
+        "heatLevel": "Off",
+        "tip": "Fluffing separates the grains so they don't compact into a soggy solid brick as it cools."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "mistake": "Burnt bottom (Tutong) that tastes bitter",
+        "cause": "Heat was kept on medium instead of lowest low, or cooked too long.",
+        "solution": "Immediately remove pot from heat, place bottom on a damp kitchen towel for 2 minutes to halt cooking, and scoop rice from top without scraping the charred bottom."
+      },
+      {
+        "mistake": "Watery or sticky mush (Lugaw texture)",
+        "cause": "Too much water added or stirred while boiling.",
+        "solution": "Take off lid, leave on very low heat with a clean paper towel stretched under lid to absorb excess condensation."
+      }
+    ]
+  },
+  {
+    "id": "garlic-onion-prep",
+    "title": "Crush, Peel & Mince Garlic + Tear-Free Onions",
+    "subtitle": "Master the knife techniques for the 2 most used aromatics",
+    "icon": "restaurant-outline",
+    "category": "Knife Skills",
+    "readTime": "4 min read",
+    "overview": "Almost every Filipino dish begins with bawang and sibuyas. Prepping them quickly without struggling with garlic skins or crying from onion fumes will make your cooking 10x faster and more enjoyable.",
+    "keyTakeaways": [
+      "Use the flat side of your knife to crush garlic—the paper skins will slide right off in 1 second.",
+      "Keep the onion root intact while slicing to hold the layers together.",
+      "Chilling onions in the fridge for 15 minutes prevents the sulfur gas from making your eyes water."
+    ],
+    "steps": [
+      {
+        "stepNumber": 1,
+        "title": "The Chef's Garlic Crush",
+        "instruction": "Separate the cloves. Place one unpeeled clove flat on the cutting board. Lay the broad flat side of your chef's knife over the clove, blade facing away from you. Give the flat blade a firm tap with the heel of your palm. You will hear a crunch.",
+        "heatLevel": "Off",
+        "tip": "The skin separates instantly! Simply peel away the husk with two fingers."
+      },
+      {
+        "stepNumber": 2,
+        "title": "Mincing Garlic Uniformly",
+        "instruction": "Cut off the tough root nub. Gather the crushed cloves into a pile. Hold the knife handle with your dominant hand and rest the palm of your other hand lightly on the spine near the tip. Rock the blade up and down across the pile until finely minced.",
+        "heatLevel": "Off",
+        "tip": "A sprinkle of salt on the garlic acts as an abrasive, helping crush it into a fine paste quickly."
+      },
+      {
+        "stepNumber": 3,
+        "title": "De-Stem & Halve the Onion",
+        "instruction": "Slice off the top stem end of the onion, but LEAVE THE ROOT BASE INTACT. Stand the onion flat on the cut top end, and slice down straight through the root into two equal halves.",
+        "heatLevel": "Off",
+        "tip": "Peel the dry outer papery layer away now from each half."
+      },
+      {
+        "stepNumber": 4,
+        "title": "Dice Without Tears",
+        "instruction": "Place flat side down. Make 3-4 horizontal cuts toward the root (don't cut all the way through the root). Then make vertical cuts spaced 1/4 inch apart from root to edge. Finally, slice across to produce clean, even square dice.",
+        "heatLevel": "Off",
+        "tip": "The root holds everything together so the onion doesn't slide everywhere while cutting."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "mistake": "Crying uncontrollably while slicing onions",
+        "cause": "Dull knife crushing onion cells and releasing syn-propanethial-S-oxide gas.",
+        "solution": "Sharpen your knife or chill the unpeeled onion in the freezer for 10 minutes before slicing."
+      },
+      {
+        "mistake": "Garlic burning immediately in hot oil",
+        "cause": "Mincing too fine or tossing into smoking hot oil.",
+        "solution": "Start garlic in warm (not smoking) oil, and have your sliced onions ready to dump in to lower the pan temperature."
+      }
+    ]
+  },
+  {
+    "id": "stove-heat-guide",
+    "title": "Stove Heat Guide: Low vs. Medium vs. High",
+    "subtitle": "Decipher flame settings using real visual, sound, and oil cues",
+    "icon": "flame-outline",
+    "category": "Heat Control",
+    "readTime": "3 min read",
+    "overview": "Stove dials lie! One burner's 'medium' might be another's blast furnace. Instead of looking at your knob, learn to read the pan, the oil shimmer, and the sizzle sound.",
+    "keyTakeaways": [
+      "Low Heat: Gentle micro-bubbles, silent or soft murmuring, used for braising and simmering.",
+      "Medium Heat: Oil ripples like water, steady cheerful sizzle, ideal for sautéeing (gisa).",
+      "High Heat: Oil smokes lightly, aggressive loud hissing, used for searing meat and boiling soups."
+    ],
+    "steps": [
+      {
+        "stepNumber": 1,
+        "title": "Low Heat (Simmering & Braising)",
+        "instruction": "Flame looks like small, quiet blue teeth barely touching the bottom of the pan. In liquids, you see lazy occasional bubbles breaking at the edges. Barely any steam escapes with the lid on.",
+        "heatLevel": "Low",
+        "tip": "Use this for stewing Chicken Adobo, tenderizing Sinigang pork, or simmering rice."
+      },
+      {
+        "stepNumber": 2,
+        "title": "Medium Heat (The Filipino Gisa Sweet Spot)",
+        "instruction": "Flame covers about 60% of the pan base. Cooking oil looks thin, shimmers like silk ribbons across the pan, but is NOT smoking. When you drop a single garlic piece, it fizzes gently within 1 second.",
+        "heatLevel": "Medium",
+        "tip": "If the garlic browns in under 10 seconds, your pan is too hot—pull it off the flame for 20 seconds!"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Medium-High Heat (Browning & Sautéing Veggies)",
+        "instruction": "Flame wraps near the rim of the pan bottom. Fast, steady bubbling in stews. Meat placed in the pan gives an immediate satisfying roar. Great for browning pork belly or stir-frying kangkong.",
+        "heatLevel": "Medium-High",
+        "tip": "Keep food moving with your spatula so hot spots don't scorch one corner."
+      },
+      {
+        "stepNumber": 4,
+        "title": "High Heat (Boiling & Hard Searing)",
+        "instruction": "Full flame. Aggressive rolling boil with violent surface turbulence and heavy steam plumes. In dry pans, oil will hit smoke point rapidly.",
+        "heatLevel": "High",
+        "tip": "Only use High heat for bringing water/broth to a rolling boil or quick 60-second wok sears."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "mistake": "Food boils in its own juices instead of browning",
+        "cause": "Overcrowding the pan or heat too low, cooling the pan down.",
+        "solution": "Cook meat in batches with at least 1 inch space between pieces so moisture evaporates."
+      },
+      {
+        "mistake": "Exterior of meat is burnt black while center is still raw/cold",
+        "cause": "Blasting high heat on cold, thick meat cuts.",
+        "solution": "Sear on medium-high to get color, then lower to medium-low and cover to cook through."
+      }
+    ]
+  },
+  {
+    "id": "gisa-base",
+    "title": "The Filipino 'Gisa' Base",
+    "subtitle": "The exact order and timing to sauté garlic, onions & tomatoes",
+    "icon": "sparkles-outline",
+    "category": "Foundations",
+    "readTime": "3 min read",
+    "overview": "The 'gisa' (sauté) is the aromatic heartbeat of Philippine cooking. Doing it in the wrong order or burning the garlic ruins the flavor of the entire pot. Here is the golden sequence.",
+    "keyTakeaways": [
+      "Rule #1: Garlic first if you want fragrant toasted notes; Onions first if your flame is strong.",
+      "Tomatoes go in last because their natural moisture halts browning and dissolves aromatic fond.",
+      "Cook tomatoes until soft and 'mashed' to release their rich umami and natural sweetness."
+    ],
+    "steps": [
+      {
+        "stepNumber": 1,
+        "title": "Heat the Cooking Oil",
+        "instruction": "Pour 1 to 2 tablespoons of neutral oil into your pan over medium heat. Wait 45 seconds until you see the oil spread easily and shimmer.",
+        "heatLevel": "Medium",
+        "tip": "Test with a tiny slice of onion—if it sizzles gently, the oil is ready."
+      },
+      {
+        "stepNumber": 2,
+        "title": "Garlic In: 30-45 Seconds",
+        "instruction": "Toss in your crushed minced garlic. Stir continuously. Within 30 to 45 seconds, the harsh raw pungent smell will shift into a sweet, toasted nutty aroma. It should turn pale golden, NOT brown.",
+        "heatLevel": "Medium",
+        "tip": "The moment you smell the sweet aroma, immediately add the onions—do not wait!"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Onions In: 1 to 2 Minutes",
+        "instruction": "Toss in your sliced onions. The moisture from the onions instantly drops the pan temperature and protects the garlic from scorching. Sauté until the onions turn translucent and soft.",
+        "heatLevel": "Medium",
+        "tip": "Sprinkle a pinch of salt over the onions to draw out their natural sweet juices faster."
+      },
+      {
+        "stepNumber": 4,
+        "title": "Tomatoes In: 2 to 3 Minutes (If recipe calls for it)",
+        "instruction": "Add chopped ripe tomatoes. Press down on them with the back of your wooden spatula to crush them as they soften. Cook until they break down into a glossy, fragrant saucy paste.",
+        "heatLevel": "Medium",
+        "tip": "This tomato paste base adds golden color and savory glutamates to sardines, eggs, and pinakbet."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "mistake": "Burnt, acrid black garlic flecks",
+        "cause": "Left unattended on high heat; garlic has high sugar and burns in seconds.",
+        "solution": "Discard and wipe pan clean with paper towel. Burnt garlic will turn the entire soup bitter."
+      },
+      {
+        "mistake": "Crunchy raw onion pieces in your soup",
+        "cause": "Adding liquid or broth too early before onions had a chance to sweat.",
+        "solution": "Always give onions a full 2 minutes of direct contact with the hot oil until glassy."
+      }
+    ]
+  },
+  {
+    "id": "meat-doneness",
+    "title": "How to Check If Chicken or Pork Is Fully Cooked",
+    "subtitle": "Foolproof sensory tests to ensure safety without drying out the meat",
+    "icon": "shield-checkmark-outline",
+    "category": "Food Safety",
+    "readTime": "3 min read",
+    "overview": "Undercooked chicken or pork poses health risks, but overcooking turns meat into dry leather. Since beginners might not own a digital meat thermometer, here are visual, touch, and knife-blade tests.",
+    "keyTakeaways": [
+      "Bone Test: Clear juices running from the bone joint mean chicken is done; pink or cloudy means cook more.",
+      "The Skewer/Fork Test: Insert metal skewer into thickest part for 5 seconds; touch to lower lip—it should feel hot.",
+      "Pork belly should yield easily when poked with a fork; chicken breast should feel firm like your chin."
+    ],
+    "steps": [
+      {
+        "stepNumber": 1,
+        "title": "The Knife Slit & Clear Juice Test",
+        "instruction": "For chicken thighs or drumsticks, pierce the thickest portion right next to the bone with the tip of a paring knife. Press gently. The liquid that seeps out MUST be completely clear, not cloudy or reddish-pink.",
+        "heatLevel": "Off",
+        "tip": "Near the bone, dark reddish bone marrow is natural in young chicken—look at the meat color itself, which should be opaque white."
+      },
+      {
+        "stepNumber": 2,
+        "title": "Pork Tenderness & Color Inspection",
+        "instruction": "For pork cubes in Adobo or Sinigang, take a piece out onto a plate. Cut it in half. The interior must have zero translucent pink rubbery raw texture. It should be light grayish-white throughout and easily pulled with two forks.",
+        "heatLevel": "Off",
+        "tip": "Pork belly with skin needs at least 35–45 minutes of gentle simmering for the collagen to soften."
+      },
+      {
+        "stepNumber": 3,
+        "title": "The Lip-Skewer Temperature Check",
+        "instruction": "Push a clean metal fork tine or bamboo toothpick into the center of the meat for 5 seconds. Pull it out and immediately touch the tip to your lower lip or wrist. If it feels hot, the core is cooked through. If lukewarm or cool, keep cooking.",
+        "heatLevel": "Off",
+        "tip": "Your lower lip has sensitive thermal receptors that instantly detect core temperature."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "mistake": "Chicken looks done outside but is raw bloody red inside",
+        "cause": "Flame was too high; exterior browned before heat reached center.",
+        "solution": "Cover pan with lid and lower heat so trapped steam cooks the inside through."
+      },
+      {
+        "mistake": "Pork chunks are rubbery and tough like chewing gum",
+        "cause": "Boiled vigorously on high heat or undercooked collagen.",
+        "solution": "Add 1/2 cup hot water, cover tightly, and drop flame to low for another 15 minutes."
+      }
+    ]
+  },
+  {
+    "id": "kitchen-fixes",
+    "title": "Kitchen Fixes: Save Over-Seasoned Food",
+    "subtitle": "Emergency rescues for ulam that's too salty, sour, bitter, or watery",
+    "icon": "bandage-outline",
+    "category": "Rescue Guide",
+    "readTime": "4 min read",
+    "overview": "Every single home cook makes seasoning mistakes! Don't throw away a whole pot of food. In Filipino cooking, acids, fats, water, and starches balance each other in predictable chemical ways.",
+    "keyTakeaways": [
+      "Too Salty: Add peeled potato quarters or a pinch of brown sugar plus calamansi.",
+      "Too Sour: A pinch of sugar or a splash of water/broth neutralizes sharp vinegar or sinigang acidity.",
+      "Too Watery: Simmer uncovered on medium-high to reduce, or add a 1-tsp cornstarch slurry."
+    ],
+    "steps": [
+      {
+        "stepNumber": 1,
+        "title": "Dish Is Too Salty (Maalat)",
+        "instruction": "First, add 1/4 to 1/2 cup of plain water or unsalted broth. If in a stew or soup, toss in 1 raw potato cut into thick chunks—simmer for 10 minutes. The potato acts like a sponge absorbing excess salt ions. Alternatively, a half-teaspoon of sugar rounds out salty spikes.",
+        "heatLevel": "Medium",
+        "tip": "Never salt food until near the end of cooking because liquid evaporates and concentrates saltiness!"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Dish Is Too Sour (Maasim)",
+        "instruction": "Common when cooking Paksiw, Adobo, or Sinigang. Stir in 1/2 teaspoon of brown or white sugar, or a tablespoon of coconut milk/water. The sweetness coats the tongue's acid receptors, softening the punch.",
+        "heatLevel": "Low",
+        "tip": "If using vinegar, never stir right after pouring—let it boil undisturbed for 3 minutes to mellow the acid fumes."
+      },
+      {
+        "stepNumber": 3,
+        "title": "Dish Is Too Watery / Bland (Matabang)",
+        "instruction": "If the sauce is thin and watery, remove the lid and turn heat up to medium-high for 5–7 minutes so water evaporates into steam (reduction). Or dissolve 1 tsp cornstarch in 1 tbsp cold water and stir in for a glossy gravy.",
+        "heatLevel": "Medium-High",
+        "tip": "Add a few drops of patis (fish sauce) for deep umami instead of plain table salt."
+      },
+      {
+        "stepNumber": 4,
+        "title": "Dish Is Too Oily / Greasy (Mamantika)",
+        "instruction": "Turn off heat and let the pot sit undisturbed for 3 minutes. The fat will separate and float to the top. Take a large shallow spoon or ladle and skim the yellow oil off the surface.",
+        "heatLevel": "Off",
+        "tip": "Pro trick: Place 2-3 ice cubes on a metal soup ladle and glide the cold bottom over the soup surface—fat will instantly congeal onto the spoon!"
+      }
+    ],
+    "commonMistakes": [
+      {
+        "mistake": "Adding more salt to fix sourness",
+        "cause": "Salt emphasizes sourness rather than masking it.",
+        "solution": "Use sugar, fat, or extra water/broth to counterbalance acidity."
+      },
+      {
+        "mistake": "Adding cornstarch powder directly into a boiling hot pot",
+        "cause": "Starch grains instantly gelatinize into gummy glue balls.",
+        "solution": "ALWAYS dissolve cornstarch into cool water first to create a smooth liquid slurry."
+      }
+    ]
+  }
+]

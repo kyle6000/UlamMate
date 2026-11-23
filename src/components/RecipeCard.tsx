@@ -1,0 +1,277 @@
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { Recipe } from '../types';
+import { Colors, Shadows } from '../constants/theme';
+
+interface RecipeCardProps {
+  recipe: Recipe;
+  isBookmarked?: boolean;
+  onPress: () => void;
+  onToggleBookmark?: () => void;
+  missingCount?: number;
+  matchPercentage?: number;
+  missingIngredients?: string[];
+}
+
+export const RecipeCard: React.FC<RecipeCardProps> = ({
+  recipe,
+  isBookmarked = false,
+  onPress,
+  onToggleBookmark,
+  missingCount,
+  matchPercentage,
+  missingIngredients,
+}) => {
+  const handleBookmark = () => {
+    if (Platform.OS !== 'web') {
+      try {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      } catch (e) {
+        // ignore
+      }
+    }
+    onToggleBookmark?.();
+  };
+
+  // If matchPercentage is passed (like in Pantry Match), display the pantry card variant from Screenshot 3
+  if (matchPercentage !== undefined) {
+    return (
+      <TouchableOpacity
+        activeOpacity={0.88}
+        onPress={onPress}
+        style={[styles.pantryCard, Shadows.card]}
+      >
+        <View style={styles.pantryCardHeader}>
+          <Text style={styles.pantryCardTitle}>{recipe.title}</Text>
+          <View style={styles.matchBadge}>
+            <Text style={styles.matchBadgeText}>{matchPercentage}% match</Text>
+          </View>
+        </View>
+
+        {missingIngredients && missingIngredients.length > 0 ? (
+          <Text style={styles.missingText}>
+            <Text style={styles.missingLabel}>Missing: </Text>
+            {missingIngredients.join(', ')}
+          </Text>
+        ) : (
+          <Text style={styles.readyText}>✓ All ingredients ready in kitchen</Text>
+        )}
+
+        <View style={styles.substituteNoteRow}>
+          <Ionicons name="information-circle-outline" size={14} color="#059669" />
+          <Text style={styles.substituteNoteText}>
+            Offline pantry substitutes available inside
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+
+  // Standard Everyday Ulam Card (matching Screenshot 1 & 5)
+  return (
+    <TouchableOpacity
+      activeOpacity={0.88}
+      onPress={onPress}
+      style={[styles.card, Shadows.card]}
+    >
+      <View style={styles.mainRow}>
+        {/* Left Icon */}
+        <View style={styles.iconBox}>
+          <Ionicons
+            name={(recipe.iconName as any) || 'restaurant-outline'}
+            size={22}
+            color={Colors.primary}
+          />
+        </View>
+
+        {/* Center Details */}
+        <View style={styles.detailsCol}>
+          <Text style={styles.title} numberOfLines={1}>
+            {recipe.title}
+          </Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {recipe.subtitle}
+          </Text>
+
+          {/* Badges row */}
+          <View style={styles.badgesRow}>
+            <View style={styles.pricePill}>
+              <Text style={styles.priceText}>
+                ~₱{recipe.estimatedCostPhp}
+              </Text>
+            </View>
+
+            <View style={styles.timePill}>
+              <Ionicons name="time-outline" size={12} color={Colors.textSecondary} />
+              <Text style={styles.timeText}>{recipe.totalTimeMins}m</Text>
+            </View>
+
+            <View style={styles.skillPill}>
+              <Text style={styles.skillText}>{recipe.skillLevel}</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Right Bookmark Ribbon */}
+        {onToggleBookmark && (
+          <TouchableOpacity
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            onPress={handleBookmark}
+            style={styles.bookmarkBtn}
+          >
+            <Ionicons
+              name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+              size={20}
+              color={isBookmarked ? Colors.primary : Colors.textMuted}
+            />
+          </TouchableOpacity>
+        )}
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    padding: 14,
+    marginHorizontal: 18,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+  },
+  mainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailsCol: {
+    flex: 1,
+    gap: 3,
+  },
+  title: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.textCharcoal,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: Colors.textMuted,
+  },
+  badgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 3,
+    flexWrap: 'wrap',
+  },
+  pricePill: {
+    backgroundColor: '#FEF3F0',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  priceText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  timePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: Colors.surfaceSoft,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  timeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  skillPill: {
+    backgroundColor: Colors.accentGreenLight,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  skillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.accentGreenDark,
+  },
+  bookmarkBtn: {
+    padding: 4,
+  },
+
+  // Pantry Card styling (Screenshot 3)
+  pantryCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    marginHorizontal: 18,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    gap: 8,
+  },
+  pantryCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  pantryCardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.textCharcoal,
+    flex: 1,
+  },
+  matchBadge: {
+    backgroundColor: '#374151',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  matchBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.white,
+  },
+  missingText: {
+    fontSize: 12,
+    color: '#DC2626',
+    lineHeight: 16,
+  },
+  missingLabel: {
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  readyText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.accentGreenDark,
+  },
+  substituteNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  substituteNoteText: {
+    fontSize: 11,
+    color: '#059669',
+    fontWeight: '500',
+  },
+});
