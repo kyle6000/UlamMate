@@ -5,32 +5,37 @@
     "scheme": "ulammate",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.jpg",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.jpg",
-      "resizeMode": "contain",
-      "backgroundColor": "#D95D39"
-    },
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.ulammate.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.jpg",
+        "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#D95D39"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "bundler": "metro",
-      "favicon": "./assets/icon.jpg"
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#D95D39"
+        }
+      ]
     ]
   }
 }
