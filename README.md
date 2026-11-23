@@ -5,7 +5,7 @@
   <p>No Wi-Fi. No accounts. Just straightforward, step-by-step Pinoy <em>ulam</em> recipes right in your kitchen.</p>
 
   <p>
-    <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS-D95D39?style=flat-square" alt="Platform" />
+    <img src="https://img.shields.io/badge/Platform-Android%20%7C%20-D95D39?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Offline--First-100%25%20Local%20SQLite-4A7C59?style=flat-square" alt="Offline-First" />
     <img src="https://img.shields.io/badge/Built%20With-Expo%20%2B%20TypeScript-1F2937?style=flat-square" alt="Tech Stack" />
   </p>
