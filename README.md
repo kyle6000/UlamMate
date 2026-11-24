@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./assets/icon.jpg" alt="UlamMate Logo" width="120" style="border-radius: 24px;" />
+  <img src="./assets/icon-Photoroom.png" alt="UlamMate Logo" width="120" style="border-radius: 24px;" />
   <h1>UlamMate 🍲</h1>
   <p><strong>Your 100% offline-first Filipino cooking companion for beginners.</strong></p>
   <p>No Wi-Fi. No accounts. Just straightforward, step-by-step Pinoy <em>ulam</em> recipes right in your kitchen.</p>
