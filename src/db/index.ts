@@ -95,7 +95,7 @@ export async function initDatabase(): Promise<void> {
         ['schema_version']
       ) as { value: string } | null;
 
-      if (!versionRow || versionRow.value !== '1.0') {
+      if (!versionRow || versionRow.value !== '2.0') {
         const recipes: Recipe[] = recipesData.recipes as unknown as Recipe[];
         const insertStmt = sqliteDb.prepareSync(`
           INSERT OR REPLACE INTO recipes (
@@ -129,7 +129,7 @@ export async function initDatabase(): Promise<void> {
 
         sqliteDb.runSync(
           'INSERT OR REPLACE INTO system_meta (key, value) VALUES (?, ?)',
-          ['schema_version', '1.0']
+          ['schema_version', '2.0']
         );
       }
     } catch (err) {

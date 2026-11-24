@@ -198,7 +198,7 @@ export default function DecideScreen() {
           />
         }
       >
-        {/* Header with Logo */}
+        {/* Header with Logo & About button */}
         <Animated.View
           style={[
             styles.header,
@@ -219,6 +219,15 @@ export default function DecideScreen() {
               <Text style={styles.greetingSubtitle}>Not sure what to cook today?</Text>
             </View>
           </View>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => router.push('/about')}
+            style={styles.aboutBtn}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
+            <Ionicons name="information-circle-outline" size={24} color={Colors.textSecondary} />
+          </TouchableOpacity>
         </Animated.View>
 
         {/* Zero-Stress Picker Card matching Screenshot 1 */}
@@ -400,14 +409,29 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 12,
   },
   logoRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    marginRight: 8,
+  },
+  aboutBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: Colors.surfaceSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
   },
   logoImage: {
     width: 52,

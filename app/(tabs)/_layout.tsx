@@ -110,6 +110,19 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="about"
+        options={{
+          title: 'About',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'information-circle' : 'information-circle-outline'}
+              size={22}
+              color={color as string}
+            />
+          ),
+        }}
+      />
     </Tabs>
   );
 }

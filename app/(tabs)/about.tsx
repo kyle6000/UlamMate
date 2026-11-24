@@ -1,0 +1,192 @@
+import React from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors, Shadows } from '../../src/constants/theme';
+
+export default function AboutScreen() {
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>About UlamMate</Text>
+          <Text style={styles.headerSubtitle}>
+            Your everyday Filipino cooking companion and recipe guide.
+          </Text>
+        </View>
+
+        {/* What UlamMate Does */}
+        <View style={[styles.infoSection, Shadows.card]}>
+          <Text style={styles.sectionHeading}>What makes UlamMate special?</Text>
+
+          {/* Feature 1 */}
+          <View style={styles.featureRow}>
+            <View style={[styles.featureIconBox, { backgroundColor: '#FEF3C7' }]}>
+              <Ionicons name="restaurant" size={20} color="#D97706" />
+            </View>
+            <View style={styles.featureTextCol}>
+              <Text style={styles.featureTitle}>35 Everyday Filipino Recipes</Text>
+              <Text style={styles.featureDesc}>
+                From quick 15-minute budget classics (under ₱150) to hearty weekend stews, each recipe is tested with sensory cooking cues and zero jargon.
+              </Text>
+            </View>
+          </View>
+
+          {/* Feature 2 */}
+          <View style={styles.featureRow}>
+            <View style={[styles.featureIconBox, { backgroundColor: '#DCFCE7' }]}>
+              <Ionicons name="basket" size={20} color="#15803D" />
+            </View>
+            <View style={styles.featureTextCol}>
+              <Text style={styles.featureTitle}>Pantry Ingredient Matcher</Text>
+              <Text style={styles.featureDesc}>
+                Tap the items in your fridge or kitchen pantry and UlamMate instantly shows you what dishes you can cook right now.
+              </Text>
+            </View>
+          </View>
+
+          {/* Feature 3 */}
+          <View style={styles.featureRow}>
+            <View style={[styles.featureIconBox, { backgroundColor: '#FEE2E2' }]}>
+              <Ionicons name="sparkles" size={20} color="#DC2626" />
+            </View>
+            <View style={styles.featureTextCol}>
+              <Text style={styles.featureTitle}>Zero-Stress Decision Maker</Text>
+              <Text style={styles.featureDesc}>
+                Can't decide? Let UlamMate randomly select an approachable dish tailored to your available time and budget with one tap.
+              </Text>
+            </View>
+          </View>
+
+          {/* Feature 4 */}
+          <View style={styles.featureRow}>
+            <View style={[styles.featureIconBox, { backgroundColor: '#E0E7FF' }]}>
+              <Ionicons name="cloud-offline" size={20} color="#4338CA" />
+            </View>
+            <View style={styles.featureTextCol}>
+              <Text style={styles.featureTitle}>100% Offline & Private</Text>
+              <Text style={styles.featureDesc}>
+                All recipes, bookmarks, and timers live directly on your phone. No internet connection, login, or tracking required.
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Footer */}
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>
+            Made with ❤️ for every Filipino home cook.
+          </Text>
+          <Text style={styles.copyrightText}>
+            © 2026 UlamMate · Developed by Kyle Benjamin
+          </Text>
+          <Text style={styles.footerVersionText}>
+            Version 1.0.0
+          </Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  container: {
+    flex: 1,
+  },
+  contentContainer: {
+    paddingBottom: 100,
+    paddingHorizontal: 18,
+    gap: 16,
+  },
+  header: {
+    paddingTop: 8,
+    paddingBottom: 6,
+    paddingHorizontal: 4,
+  },
+  headerTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
+  },
+  headerSubtitle: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  infoSection: {
+    backgroundColor: Colors.surface,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    gap: 16,
+  },
+  sectionHeading: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
+    marginBottom: 4,
+  },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+  },
+  featureIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  featureTextCol: {
+    flex: 1,
+    gap: 3,
+  },
+  featureTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
+  },
+  featureDesc: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+  },
+  footer: {
+    alignItems: 'center',
+    paddingVertical: 14,
+    gap: 4,
+  },
+  footerText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  copyrightText: {
+    fontSize: 11,
+    color: Colors.textMuted,
+  },
+  footerVersionText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+});
