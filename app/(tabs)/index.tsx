@@ -8,6 +8,7 @@ import {
   Platform,
   RefreshControl,
   Image,
+  Animated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,8 +17,7 @@ import * as Haptics from 'expo-haptics';
 import { Recipe } from '../../src/types';
 import {
   getAllRecipes,
-  getBookmarkedRecipeIds,
-  toggleBookmark,
+  useBookmarks,
 } from '../../src/db';
 import { RecipeCard } from '../../src/components/RecipeCard';
 import { DecideModal } from '../../src/components/DecideModal';
@@ -26,7 +26,7 @@ import { Colors, Shadows } from '../../src/constants/theme';
 export default function DecideScreen() {
   const router = useRouter();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const { bookmarks, toggleBookmark: handleToggleBookmark } = useBookmarks();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -39,14 +39,69 @@ export default function DecideScreen() {
   const [decideModalVisible, setDecideModalVisible] = useState(false);
   const [chosenRecipe, setChosenRecipe] = useState<Recipe | null>(null);
 
+  // Animations
+  const [headerFade] = useState(() => new Animated.Value(0));
+  const [headerTranslateY] = useState(() => new Animated.Value(-12));
+  const [heroScale] = useState(() => new Animated.Value(0.92));
+  const [heroFade] = useState(() => new Animated.Value(0));
+  const [pulseAnim] = useState(() => new Animated.Value(1));
+  const [btnScale] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    // Initial entrance animations
+    Animated.parallel([
+      Animated.timing(headerFade, {
+        toValue: 1,
+        duration: 350,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(headerTranslateY, {
+        toValue: 0,
+        friction: 8,
+        tension: 50,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(heroFade, {
+        toValue: 1,
+        duration: 400,
+        delay: 100,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(heroScale, {
+        toValue: 1,
+        friction: 7,
+        tension: 45,
+        delay: 100,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+
+    // Gentle continuous breathing pulse on hero badge
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.08,
+          duration: 1200,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1200,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ])
+    );
+    pulseLoop.start();
+
+    return () => {
+      pulseLoop.stop();
+    };
+  }, []);
+
   const loadData = async () => {
     try {
-      const [allRecipes, bookmarkedIds] = await Promise.all([
-        getAllRecipes(),
-        getBookmarkedRecipeIds(),
-      ]);
+      const allRecipes = await getAllRecipes();
       setRecipes(allRecipes);
-      setBookmarks(bookmarkedIds);
     } catch (e) {
       console.warn('Error loading recipes:', e);
     } finally {
@@ -64,12 +119,6 @@ export default function DecideScreen() {
     loadData();
   };
 
-  const handleToggleBookmark = async (id: string) => {
-    await toggleBookmark(id);
-    const updated = await getBookmarkedRecipeIds();
-    setBookmarks(updated);
-  };
-
   // Filtered recipes
   const filteredRecipes = useMemo(() => {
     return recipes.filter((r) => {
@@ -79,13 +128,21 @@ export default function DecideScreen() {
       else if (selectedBudget === '₱300+') matchBudget = r.budgetTier === '₱₱₱';
 
       let matchTime = true;
-      if (selectedTime !== 'Any Time') {
-        matchTime = r.timeBucket === selectedTime;
+      if (selectedTime === 'Under 20 mins') {
+        matchTime = r.totalTimeMins <= 20 || r.timeBucket === '15 mins';
+      } else if (selectedTime === '25-35 mins') {
+        matchTime =
+          (r.totalTimeMins > 20 && r.totalTimeMins <= 35) ||
+          r.timeBucket === '30 mins';
+      } else if (selectedTime === '45+ mins') {
+        matchTime = r.totalTimeMins > 35 || r.timeBucket === '45+ mins';
       }
 
       let matchSkill = true;
-      if (selectedSkill !== 'Any Skill') {
-        matchSkill = r.skillLevel === selectedSkill;
+      if (selectedSkill === 'Beginner') {
+        matchSkill = r.skillLevel === 'Beginner' || r.skillLevel === 'Zero Experience';
+      } else if (selectedSkill === 'Confident') {
+        matchSkill = r.skillLevel === 'Confident';
       }
 
       return matchBudget && matchTime && matchSkill;
@@ -142,10 +199,18 @@ export default function DecideScreen() {
         }
       >
         {/* Header with Logo */}
-        <View style={styles.header}>
+        <Animated.View
+          style={[
+            styles.header,
+            {
+              opacity: headerFade,
+              transform: [{ translateY: headerTranslateY }],
+            },
+          ]}
+        >
           <View style={styles.logoRow}>
             <Image
-              source={require('../../assets/images/logo.jpg')}
+              source={require('../../assets/images/logo.png')}
               style={styles.logoImage}
               resizeMode="contain"
             />
@@ -154,17 +219,30 @@ export default function DecideScreen() {
               <Text style={styles.greetingSubtitle}>Not sure what to cook today?</Text>
             </View>
           </View>
-        </View>
+        </Animated.View>
 
         {/* Zero-Stress Picker Card matching Screenshot 1 */}
-        <View style={styles.heroSection}>
+        <Animated.View
+          style={[
+            styles.heroSection,
+            {
+              opacity: heroFade,
+              transform: [{ scale: heroScale }],
+            },
+          ]}
+        >
           <View style={[styles.heroCard, Shadows.hero]}>
             {/* Top row */}
             <View style={styles.heroTopRow}>
-              <View style={styles.pickerPill}>
+              <Animated.View
+                style={[
+                  styles.pickerPill,
+                  { transform: [{ scale: pulseAnim }] },
+                ]}
+              >
                 <Ionicons name="sparkles" size={13} color={Colors.white} />
                 <Text style={styles.pickerPillText}>ZERO-STRESS PICKER</Text>
-              </View>
+              </Animated.View>
               <Text style={styles.dishesMatchText}>
                 {filteredRecipes.length} dishes match
               </Text>
@@ -176,17 +254,33 @@ export default function DecideScreen() {
               Tap below and we'll pick an approachable dish based on your filters.
             </Text>
 
-            {/* White CTA Button */}
-            <TouchableOpacity
-              activeOpacity={0.9}
-              onPress={handleDecideForMe}
-              style={styles.pickButton}
-            >
-              <Ionicons name="reload" size={16} color={Colors.primary} />
-              <Text style={styles.pickButtonText}>Pick My Ulam</Text>
-            </TouchableOpacity>
+            {/* White CTA Button with spring bounce */}
+            <Animated.View style={{ transform: [{ scale: btnScale }] }}>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={handleDecideForMe}
+                onPressIn={() => {
+                  Animated.spring(btnScale, {
+                    toValue: 0.95,
+                    friction: 5,
+                    useNativeDriver: Platform.OS !== 'web',
+                  }).start();
+                }}
+                onPressOut={() => {
+                  Animated.spring(btnScale, {
+                    toValue: 1,
+                    friction: 4,
+                    useNativeDriver: Platform.OS !== 'web',
+                  }).start();
+                }}
+                style={styles.pickButton}
+              >
+                <Ionicons name="reload" size={16} color={Colors.primary} />
+                <Text style={styles.pickButtonText}>Pick My Ulam</Text>
+              </TouchableOpacity>
+            </Animated.View>
           </View>
-        </View>
+        </Animated.View>
 
         {/* Quick Filters matching Screenshot 1 */}
         <View style={styles.filtersContainer}>
@@ -223,7 +317,7 @@ export default function DecideScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterPillScroll}
           >
-            {['Any Time', '15 mins', '30 mins', '45+ mins'].map((opt) => {
+            {['Any Time', 'Under 20 mins', '25-35 mins', '45+ mins'].map((opt) => {
               const active = selectedTime === opt;
               return (
                 <TouchableOpacity
@@ -245,7 +339,7 @@ export default function DecideScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterPillScroll}
           >
-            {['Any Skill', 'Zero Experience', 'Beginner', 'Confident'].map((opt) => {
+            {['Any Skill', 'Beginner', 'Confident'].map((opt) => {
               const active = selectedSkill === opt;
               return (
                 <TouchableOpacity
@@ -270,10 +364,11 @@ export default function DecideScreen() {
         </View>
 
         {/* Recipe Cards List */}
-        {filteredRecipes.map((recipe) => (
+        {filteredRecipes.map((recipe, index) => (
           <RecipeCard
             key={recipe.id}
             recipe={recipe}
+            index={index}
             isBookmarked={bookmarks.includes(recipe.id)}
             onPress={() => router.push(`/recipe/${recipe.id}`)}
             onToggleBookmark={() => handleToggleBookmark(recipe.id)}
@@ -302,7 +397,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    paddingBottom: 24,
+    paddingBottom: 100,
   },
   header: {
     paddingHorizontal: 20,
@@ -317,7 +412,7 @@ const styles = StyleSheet.create({
   logoImage: {
     width: 52,
     height: 52,
-    borderRadius: 14,
+    backgroundColor: 'transparent',
   },
   greetingTextBlock: {
     flex: 1,
@@ -347,6 +442,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   pickerPill: {
     flexDirection: 'row',

@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
+  Animated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +23,55 @@ import {
 } from '../../src/db';
 import { RecipeCard } from '../../src/components/RecipeCard';
 import { Colors, Shadows } from '../../src/constants/theme';
+
+interface PantryChipProps {
+  name: string;
+  isSelected: boolean;
+  onPress: () => void;
+}
+
+const PantryChip: React.FC<PantryChipProps> = ({ name, isSelected, onPress }) => {
+  const [scaleAnim] = useState(() => new Animated.Value(1));
+
+  const handlePress = () => {
+    Animated.sequence([
+      Animated.timing(scaleAnim, {
+        toValue: 0.9,
+        duration: 75,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 4,
+        tension: 130,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+    onPress();
+  };
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={handlePress}
+        style={[styles.chip, isSelected && styles.chipSelected]}
+      >
+        {isSelected && (
+          <Ionicons
+            name="checkmark"
+            size={13}
+            color={Colors.white}
+            style={{ marginRight: 2 }}
+          />
+        )}
+        <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+          {name}
+        </Text>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
 
 export default function PantryMatchScreen() {
   const router = useRouter();
@@ -109,13 +159,21 @@ export default function PantryMatchScreen() {
     ];
   }, [catalog, searchQuery]);
 
-  // Real-time Matching calculation matching Screenshot 3
-  const matchingRecipes = useMemo(() => {
-    const list: {
-      recipe: Recipe;
-      matchPercentage: number;
-      missingIngredients: string[];
-    }[] = [];
+  // Protein items detection for category-aware matching
+  const proteinItemIds = useMemo(() => {
+    const proteinCat = catalog.find((c) => c.category === 'Proteins');
+    return (proteinCat?.items || []).map((i) => i.id);
+  }, [catalog]);
+
+  const selectedProteinIds = useMemo(() => {
+    return selectedIds.filter((id) => proteinItemIds.includes(id));
+  }, [selectedIds, proteinItemIds]);
+
+  // Real-time Matching calculation
+  const { readyToCook, almostThere, moreIdeas, totalMatches } = useMemo(() => {
+    const ready: { recipe: Recipe; matchPercentage: number; missingIngredients: string[] }[] = [];
+    const almost: { recipe: Recipe; matchPercentage: number; missingIngredients: string[] }[] = [];
+    const more: { recipe: Recipe; matchPercentage: number; missingIngredients: string[] }[] = [];
 
     recipes.forEach((recipe) => {
       let matched = 0;
@@ -131,21 +189,37 @@ export default function PantryMatchScreen() {
 
       const total = recipe.ingredients.length;
       const percentage = Math.round((matched / total) * 100);
+      const hasSelectedProtein =
+        selectedProteinIds.length > 0 &&
+        recipe.ingredients.some((ing) => selectedProteinIds.includes(ing.id));
 
-      // Only show recipes that have at least 1 ingredient or missing <= 2
-      if (missing.length <= 2 && matched > 0) {
-        list.push({
-          recipe,
-          matchPercentage: percentage,
-          missingIngredients: missing,
-        });
+      const item = {
+        recipe,
+        matchPercentage: percentage,
+        missingIngredients: missing,
+      };
+
+      if (missing.length === 0) {
+        ready.push(item);
+      } else if (missing.length <= 2 && matched > 0) {
+        almost.push(item);
+      } else if (hasSelectedProtein) {
+        // If user tapped a protein, also show ulam matching that protein
+        more.push(item);
       }
     });
 
-    // Sort by highest match % first
-    list.sort((a, b) => b.matchPercentage - a.matchPercentage);
-    return list;
-  }, [recipes, selectedIds]);
+    ready.sort((a, b) => b.matchPercentage - a.matchPercentage);
+    almost.sort((a, b) => b.matchPercentage - a.matchPercentage);
+    more.sort((a, b) => b.matchPercentage - a.matchPercentage);
+
+    return {
+      readyToCook: ready,
+      almostThere: almost,
+      moreIdeas: more,
+      totalMatches: ready.length + almost.length + more.length,
+    };
+  }, [recipes, selectedIds, selectedProteinIds]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -203,58 +277,96 @@ export default function PantryMatchScreen() {
             <View key={sec.title} style={styles.categoryBlock}>
               <Text style={styles.categoryTitle}>{sec.title}</Text>
               <View style={styles.chipsRow}>
-                {sec.items.map((item) => {
-                  const isSelected = selectedIds.includes(item.id);
-                  return (
-                    <TouchableOpacity
-                      key={item.id}
-                      activeOpacity={0.75}
-                      onPress={() => handleToggleItem(item.id)}
-                      style={[styles.chip, isSelected && styles.chipSelected]}
-                    >
-                      {isSelected && (
-                        <Ionicons
-                          name="checkmark"
-                          size={13}
-                          color={Colors.white}
-                          style={{ marginRight: 2 }}
-                        />
-                      )}
-                      <Text
-                        style={[
-                          styles.chipText,
-                          isSelected && styles.chipTextSelected,
-                        ]}
-                      >
-                        {item.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
+                {sec.items.map((item) => (
+                  <PantryChip
+                    key={item.id}
+                    name={item.name}
+                    isSelected={selectedIds.includes(item.id)}
+                    onPress={() => handleToggleItem(item.id)}
+                  />
+                ))}
               </View>
             </View>
           ))}
         </View>
 
-        {/* Matching Ulam Section matching Screenshot 3 */}
+        {/* Matching Ulam Section */}
         <View style={styles.matchingSection}>
           <Text style={styles.matchingTitle}>
-            Matching Ulam ({matchingRecipes.length})
-          </Text>
-          <Text style={styles.almostThereLabel}>
-            Almost There (Missing 1–2 Items)
+            Matching Ulam ({totalMatches})
           </Text>
 
-          {matchingRecipes.length > 0 ? (
-            matchingRecipes.map(({ recipe, matchPercentage, missingIngredients }) => (
-              <RecipeCard
-                key={recipe.id}
-                recipe={recipe}
-                matchPercentage={matchPercentage}
-                missingIngredients={missingIngredients}
-                onPress={() => router.push(`/recipe/${recipe.id}`)}
-              />
-            ))
+          {totalMatches > 0 ? (
+            <>
+              {/* Ready to Cook (0 Missing Items) */}
+              {readyToCook.length > 0 && (
+                <View style={styles.groupContainer}>
+                  <View style={styles.groupHeaderRow}>
+                    <Ionicons name="checkmark-circle" size={16} color={Colors.accentGreenDark} />
+                    <Text style={styles.readyGroupTitle}>
+                      Ready to Cook ({readyToCook.length})
+                    </Text>
+                  </View>
+                  <Text style={styles.readyGroupSub}>
+                    You have all ingredients ready in your kitchen!
+                  </Text>
+                  {readyToCook.map(({ recipe, matchPercentage, missingIngredients }, idx) => (
+                    <RecipeCard
+                      key={recipe.id}
+                      recipe={recipe}
+                      index={idx}
+                      matchPercentage={matchPercentage}
+                      missingIngredients={missingIngredients}
+                      onPress={() => router.push(`/recipe/${recipe.id}`)}
+                    />
+                  ))}
+                </View>
+              )}
+
+              {/* Almost There (Missing 1-2 Items) */}
+              {almostThere.length > 0 && (
+                <View style={styles.groupContainer}>
+                  <View style={styles.groupHeaderRow}>
+                    <Ionicons name="alert-circle-outline" size={16} color={Colors.primary} />
+                    <Text style={styles.almostGroupTitle}>
+                      Almost There — Missing 1–2 Items ({almostThere.length})
+                    </Text>
+                  </View>
+                  {almostThere.map(({ recipe, matchPercentage, missingIngredients }, idx) => (
+                    <RecipeCard
+                      key={recipe.id}
+                      recipe={recipe}
+                      index={idx}
+                      matchPercentage={matchPercentage}
+                      missingIngredients={missingIngredients}
+                      onPress={() => router.push(`/recipe/${recipe.id}`)}
+                    />
+                  ))}
+                </View>
+              )}
+
+              {/* Other Dishes with Selected Protein */}
+              {moreIdeas.length > 0 && (
+                <View style={styles.groupContainer}>
+                  <View style={styles.groupHeaderRow}>
+                    <Ionicons name="restaurant-outline" size={16} color={Colors.textCharcoal} />
+                    <Text style={styles.moreGroupTitle}>
+                      Other Dishes with Selected Protein ({moreIdeas.length})
+                    </Text>
+                  </View>
+                  {moreIdeas.map(({ recipe, matchPercentage, missingIngredients }, idx) => (
+                    <RecipeCard
+                      key={recipe.id}
+                      recipe={recipe}
+                      index={idx}
+                      matchPercentage={matchPercentage}
+                      missingIngredients={missingIngredients}
+                      onPress={() => router.push(`/recipe/${recipe.id}`)}
+                    />
+                  ))}
+                </View>
+              )}
+            </>
           ) : (
             <View style={styles.emptyMatchCard}>
               <Ionicons name="basket-outline" size={32} color={Colors.textMuted} />
@@ -278,7 +390,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    paddingBottom: 28,
+    paddingBottom: 100,
   },
   header: {
     paddingHorizontal: 20,
@@ -321,6 +433,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   selectStaplesBtn: {
     backgroundColor: Colors.surface,
@@ -394,18 +508,42 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   matchingTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     color: Colors.textCharcoal,
     paddingHorizontal: 20,
-    marginBottom: 4,
-  },
-  almostThereLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-    paddingHorizontal: 20,
     marginBottom: 10,
+  },
+  groupContainer: {
+    marginBottom: 14,
+  },
+  groupHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 20,
+    marginBottom: 3,
+  },
+  readyGroupTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.accentGreenDark,
+  },
+  readyGroupSub: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    paddingHorizontal: 20,
+    marginBottom: 8,
+  },
+  almostGroupTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+  moreGroupTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
   },
   emptyMatchCard: {
     backgroundColor: Colors.surface,

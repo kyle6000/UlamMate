@@ -1,3 +1,4 @@
+import { useState, useEffect, useCallback } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Recipe, PantryCategory, CookingLogEntry, BasicsGuide } from '../types';
@@ -197,8 +198,58 @@ export async function getRecipeById(id: string): Promise<Recipe | null> {
 }
 
 /**
- * Bookmarks management
+ * Bookmarks management with real-time subscription
  */
+type BookmarkListener = (ids: string[]) => void;
+const bookmarkListeners = new Set<BookmarkListener>();
+
+export function subscribeBookmarks(listener: BookmarkListener): () => void {
+  bookmarkListeners.add(listener);
+  return () => {
+    bookmarkListeners.delete(listener);
+  };
+}
+
+function notifyBookmarkListeners(ids: string[]) {
+  bookmarkListeners.forEach((listener) => {
+    try {
+      listener(ids);
+    } catch (e) {
+      console.warn('Error in bookmark listener:', e);
+    }
+  });
+}
+
+export function useBookmarks() {
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    getBookmarkedRecipeIds().then((ids) => {
+      if (active) setBookmarks(ids);
+    });
+
+    const unsub = subscribeBookmarks((ids) => {
+      if (active) setBookmarks(ids);
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  const toggle = useCallback(async (recipeId: string) => {
+    return await toggleBookmark(recipeId);
+  }, []);
+
+  return {
+    bookmarks,
+    isBookmarked: useCallback((id: string) => bookmarks.includes(id), [bookmarks]),
+    toggleBookmark: toggle,
+  };
+}
+
 export async function getBookmarkedRecipeIds(): Promise<string[]> {
   await initDatabase();
 
@@ -241,6 +292,7 @@ export async function toggleBookmark(recipeId: string): Promise<boolean> {
   }
 
   await AsyncStorage.setItem(STORAGE_KEYS.BOOKMARKS, JSON.stringify(next));
+  notifyBookmarkListeners(next);
   return !exists;
 }
 

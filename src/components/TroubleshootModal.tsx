@@ -118,6 +118,9 @@ const styles = StyleSheet.create({
     maxHeight: '80%',
     borderTopWidth: 1,
     borderTopColor: Colors.borderWarm,
+    width: '100%',
+    maxWidth: 540,
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',

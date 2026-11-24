@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
+  Animated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,30 +15,126 @@ import * as Haptics from 'expo-haptics';
 import { Recipe, CookingLogEntry } from '../../src/types';
 import {
   getAllRecipes,
-  getBookmarkedRecipeIds,
   getCookingHistory,
-  toggleBookmark,
+  useBookmarks,
 } from '../../src/db';
 import { Colors, Shadows } from '../../src/constants/theme';
+
+interface SavedCardItemProps {
+  recipe: Recipe;
+  index: number;
+  onPress: () => void;
+  onToggleBookmark: () => void;
+}
+
+const SavedCardItem: React.FC<SavedCardItemProps> = ({
+  recipe,
+  index,
+  onPress,
+  onToggleBookmark,
+}) => {
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(12));
+  const [scaleAnim] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 300,
+        delay: Math.min(index * 40, 240),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        friction: 8,
+        tension: 60,
+        delay: Math.min(index * 40, 240),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, []);
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.97,
+      friction: 6,
+      tension: 100,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 100,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
+
+  return (
+    <Animated.View
+      style={{
+        opacity: fadeAnim,
+        transform: [{ translateY: slideAnim }, { scale: scaleAnim }],
+      }}
+    >
+      <TouchableOpacity
+        activeOpacity={0.92}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={[styles.savedCard, Shadows.card]}
+      >
+        {/* Left Icon Box */}
+        <View style={styles.iconBox}>
+          <Ionicons
+            name={(recipe.iconName as any) || 'restaurant-outline'}
+            size={22}
+            color={Colors.primary}
+          />
+        </View>
+
+        {/* Details */}
+        <View style={styles.detailsCol}>
+          <Text style={styles.title} numberOfLines={1}>
+            {recipe.title}
+          </Text>
+          <Text style={styles.metaLine}>
+            ~₱{recipe.estimatedCostPhp} · {recipe.totalTimeMins} mins · {recipe.skillLevel}
+          </Text>
+        </View>
+
+        {/* Bookmark Ribbon */}
+        <TouchableOpacity
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          onPress={onToggleBookmark}
+          style={styles.bookmarkBtn}
+        >
+          <Ionicons name="bookmark" size={20} color={Colors.primary} />
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
 
 export default function SavedScreen() {
   const router = useRouter();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+  const { bookmarks: bookmarkedIds, toggleBookmark: toggleBm } = useBookmarks();
   const [history, setHistory] = useState<CookingLogEntry[]>([]);
 
   const loadData = async () => {
     try {
-      const [allRecipes, bIds, cookHistory] = await Promise.all([
+      const [allRecipes, cookHistory] = await Promise.all([
         getAllRecipes(),
-        getBookmarkedRecipeIds(),
         getCookingHistory(),
       ]);
       setRecipes(allRecipes);
-      setBookmarkedIds(bIds);
       setHistory(cookHistory);
     } catch (e) {
-      console.warn('Error loading saved screen data:', e);
+      console.warn('Error loading favorites screen data:', e);
     }
   };
 
@@ -53,9 +150,7 @@ export default function SavedScreen() {
         // ignore
       }
     }
-    await toggleBookmark(id);
-    const updated = await getBookmarkedRecipeIds();
-    setBookmarkedIds(updated);
+    await toggleBm(id);
   };
 
   const bookmarkedRecipes = recipes.filter((r) =>
@@ -69,59 +164,32 @@ export default function SavedScreen() {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header matching Screenshot 5 */}
+        {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Saved Ulam</Text>
+          <Text style={styles.headerTitle}>Favorites</Text>
           <Text style={styles.headerSubtitle}>
             Your go-to comfort dishes, stored 100% offline on your device.
           </Text>
         </View>
 
-        {/* Saved List matching Screenshot 5 */}
+        {/* Favorites List */}
         <View style={styles.listSection}>
           {bookmarkedRecipes.length > 0 ? (
-            bookmarkedRecipes.map((recipe) => (
-              <TouchableOpacity
+            bookmarkedRecipes.map((recipe, idx) => (
+              <SavedCardItem
                 key={recipe.id}
-                activeOpacity={0.88}
+                recipe={recipe}
+                index={idx}
                 onPress={() => router.push(`/recipe/${recipe.id}`)}
-                style={[styles.savedCard, Shadows.card]}
-              >
-                {/* Left Icon Box */}
-                <View style={styles.iconBox}>
-                  <Ionicons
-                    name={(recipe.iconName as any) || 'restaurant-outline'}
-                    size={22}
-                    color={Colors.primary}
-                  />
-                </View>
-
-                {/* Details */}
-                <View style={styles.detailsCol}>
-                  <Text style={styles.title} numberOfLines={1}>
-                    {recipe.title}
-                  </Text>
-                  <Text style={styles.metaLine}>
-                    ~₱{recipe.estimatedCostPhp} · {recipe.totalTimeMins} mins · {recipe.skillLevel}
-                  </Text>
-                </View>
-
-                {/* Bookmark Ribbon */}
-                <TouchableOpacity
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                  onPress={() => handleToggleBookmark(recipe.id)}
-                  style={styles.bookmarkBtn}
-                >
-                  <Ionicons name="bookmark" size={20} color={Colors.primary} />
-                </TouchableOpacity>
-              </TouchableOpacity>
+                onToggleBookmark={() => handleToggleBookmark(recipe.id)}
+              />
             ))
           ) : (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIconCircle}>
                 <Ionicons name="bookmark-outline" size={32} color={Colors.primary} />
               </View>
-              <Text style={styles.emptyTitle}>No Saved Ulam Yet</Text>
+              <Text style={styles.emptyTitle}>No Favorite Ulam Yet</Text>
               <Text style={styles.emptySubtitle}>
                 Tap the bookmark icon on any recipe to save it here for fast 1-tap cooking!
               </Text>
@@ -179,7 +247,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    paddingBottom: 28,
+    paddingBottom: 100,
   },
   header: {
     paddingHorizontal: 20,

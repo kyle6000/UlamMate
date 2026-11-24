@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe } from '../types';
@@ -13,6 +13,7 @@ interface RecipeCardProps {
   missingCount?: number;
   matchPercentage?: number;
   missingIngredients?: string[];
+  index?: number;
 }
 
 export const RecipeCard: React.FC<RecipeCardProps> = ({
@@ -23,7 +24,50 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
   missingCount,
   matchPercentage,
   missingIngredients,
+  index = 0,
 }) => {
+  const [scaleAnim] = useState(() => new Animated.Value(1));
+  const [bookmarkScale] = useState(() => new Animated.Value(1));
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [translateYAnim] = useState(() => new Animated.Value(14));
+
+  useEffect(() => {
+    const delay = Math.min(index * 35, 280);
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 320,
+        delay,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(translateYAnim, {
+        toValue: 0,
+        friction: 8,
+        tension: 50,
+        delay,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, []);
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.97,
+      friction: 6,
+      tension: 100,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 100,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
+
   const handleBookmark = () => {
     if (Platform.OS !== 'web') {
       try {
@@ -32,104 +76,138 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
         // ignore
       }
     }
+    // Playful pop animation
+    Animated.sequence([
+      Animated.timing(bookmarkScale, {
+        toValue: 1.4,
+        duration: 120,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(bookmarkScale, {
+        toValue: 1,
+        friction: 4,
+        tension: 80,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
     onToggleBookmark?.();
   };
 
   // If matchPercentage is passed (like in Pantry Match), display the pantry card variant from Screenshot 3
   if (matchPercentage !== undefined) {
     return (
-      <TouchableOpacity
-        activeOpacity={0.88}
-        onPress={onPress}
-        style={[styles.pantryCard, Shadows.card]}
+      <Animated.View
+        style={{
+          opacity: fadeAnim,
+          transform: [{ translateY: translateYAnim }, { scale: scaleAnim }],
+        }}
       >
-        <View style={styles.pantryCardHeader}>
-          <Text style={styles.pantryCardTitle}>{recipe.title}</Text>
-          <View style={styles.matchBadge}>
-            <Text style={styles.matchBadgeText}>{matchPercentage}% match</Text>
+        <TouchableOpacity
+          activeOpacity={0.92}
+          onPress={onPress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          style={[styles.pantryCard, Shadows.card]}
+        >
+          <View style={styles.pantryCardHeader}>
+            <Text style={styles.pantryCardTitle}>{recipe.title}</Text>
+            <View style={styles.matchBadge}>
+              <Text style={styles.matchBadgeText}>{matchPercentage}% match</Text>
+            </View>
           </View>
-        </View>
 
-        {missingIngredients && missingIngredients.length > 0 ? (
-          <Text style={styles.missingText}>
-            <Text style={styles.missingLabel}>Missing: </Text>
-            {missingIngredients.join(', ')}
-          </Text>
-        ) : (
-          <Text style={styles.readyText}>✓ All ingredients ready in kitchen</Text>
-        )}
+          {missingIngredients && missingIngredients.length > 0 ? (
+            <Text style={styles.missingText}>
+              <Text style={styles.missingLabel}>Missing: </Text>
+              {missingIngredients.join(', ')}
+            </Text>
+          ) : (
+            <Text style={styles.readyText}>✓ All ingredients ready in kitchen</Text>
+          )}
 
-        <View style={styles.substituteNoteRow}>
-          <Ionicons name="information-circle-outline" size={14} color="#059669" />
-          <Text style={styles.substituteNoteText}>
-            Offline pantry substitutes available inside
-          </Text>
-        </View>
-      </TouchableOpacity>
+          <View style={styles.substituteNoteRow}>
+            <Ionicons name="information-circle-outline" size={14} color="#059669" />
+            <Text style={styles.substituteNoteText}>
+              Offline pantry substitutes available inside
+            </Text>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
     );
   }
 
   // Standard Everyday Ulam Card (matching Screenshot 1 & 5)
   return (
-    <TouchableOpacity
-      activeOpacity={0.88}
-      onPress={onPress}
-      style={[styles.card, Shadows.card]}
+    <Animated.View
+      style={{
+        opacity: fadeAnim,
+        transform: [{ translateY: translateYAnim }, { scale: scaleAnim }],
+      }}
     >
-      <View style={styles.mainRow}>
-        {/* Left Icon */}
-        <View style={styles.iconBox}>
-          <Ionicons
-            name={(recipe.iconName as any) || 'restaurant-outline'}
-            size={22}
-            color={Colors.primary}
-          />
-        </View>
+      <TouchableOpacity
+        activeOpacity={0.92}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={[styles.card, Shadows.card]}
+      >
+        <View style={styles.mainRow}>
+          {/* Left Icon */}
+          <View style={styles.iconBox}>
+            <Ionicons
+              name={(recipe.iconName as any) || 'restaurant-outline'}
+              size={22}
+              color={Colors.primary}
+            />
+          </View>
 
-        {/* Center Details */}
-        <View style={styles.detailsCol}>
-          <Text style={styles.title} numberOfLines={1}>
-            {recipe.title}
-          </Text>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {recipe.subtitle}
-          </Text>
+          {/* Center Details */}
+          <View style={styles.detailsCol}>
+            <Text style={styles.title} numberOfLines={1}>
+              {recipe.title}
+            </Text>
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {recipe.subtitle}
+            </Text>
 
-          {/* Badges row */}
-          <View style={styles.badgesRow}>
-            <View style={styles.pricePill}>
-              <Text style={styles.priceText}>
-                ~₱{recipe.estimatedCostPhp}
-              </Text>
-            </View>
+            {/* Badges row */}
+            <View style={styles.badgesRow}>
+              <View style={styles.pricePill}>
+                <Text style={styles.priceText}>
+                  ~₱{recipe.estimatedCostPhp}
+                </Text>
+              </View>
 
-            <View style={styles.timePill}>
-              <Ionicons name="time-outline" size={12} color={Colors.textSecondary} />
-              <Text style={styles.timeText}>{recipe.totalTimeMins}m</Text>
-            </View>
+              <View style={styles.timePill}>
+                <Ionicons name="time-outline" size={12} color={Colors.textSecondary} />
+                <Text style={styles.timeText}>{recipe.totalTimeMins}m</Text>
+              </View>
 
-            <View style={styles.skillPill}>
-              <Text style={styles.skillText}>{recipe.skillLevel}</Text>
+              <View style={styles.skillPill}>
+                <Text style={styles.skillText}>{recipe.skillLevel}</Text>
+              </View>
             </View>
           </View>
-        </View>
 
-        {/* Right Bookmark Ribbon */}
-        {onToggleBookmark && (
-          <TouchableOpacity
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            onPress={handleBookmark}
-            style={styles.bookmarkBtn}
-          >
-            <Ionicons
-              name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
-              size={20}
-              color={isBookmarked ? Colors.primary : Colors.textMuted}
-            />
-          </TouchableOpacity>
-        )}
-      </View>
-    </TouchableOpacity>
+          {/* Right Bookmark Ribbon */}
+          {onToggleBookmark && (
+            <TouchableOpacity
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              onPress={handleBookmark}
+              style={styles.bookmarkBtn}
+            >
+              <Animated.View style={{ transform: [{ scale: bookmarkScale }] }}>
+                <Ionicons
+                  name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                  size={20}
+                  color={isBookmarked ? Colors.primary : Colors.textMuted}
+                />
+              </Animated.View>
+            </TouchableOpacity>
+          )}
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
   );
 };
 
@@ -231,6 +309,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   pantryCardTitle: {
     fontSize: 15,

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -27,6 +28,30 @@ export const DecideModal: React.FC<DecideModalProps> = ({
   onStartCooking,
   onReroll,
 }) => {
+  const [cardScale] = useState(() => new Animated.Value(0.85));
+  const [cardOpacity] = useState(() => new Animated.Value(0));
+  const [spinAnim] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (visible && recipe) {
+      cardScale.setValue(0.85);
+      cardOpacity.setValue(0);
+      Animated.parallel([
+        Animated.spring(cardScale, {
+          toValue: 1,
+          friction: 6,
+          tension: 80,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(cardOpacity, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]).start();
+    }
+  }, [visible, recipe?.id]);
+
   if (!recipe) return null;
 
   const handleStart = () => {
@@ -48,8 +73,36 @@ export const DecideModal: React.FC<DecideModalProps> = ({
         // ignore
       }
     }
+
+    spinAnim.setValue(0);
+    Animated.timing(spinAnim, {
+      toValue: 1,
+      duration: 400,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+
+    // Subtle playful bounce on reroll
+    Animated.sequence([
+      Animated.timing(cardScale, {
+        toValue: 0.94,
+        duration: 100,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(cardScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 100,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+
     onReroll();
   };
+
+  const spinInterpolate = spinAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
 
   return (
     <Modal
@@ -59,7 +112,16 @@ export const DecideModal: React.FC<DecideModalProps> = ({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={[styles.modalCard, Shadows.popover]}>
+        <Animated.View
+          style={[
+            styles.modalCard,
+            Shadows.popover,
+            {
+              opacity: cardOpacity,
+              transform: [{ scale: cardScale }],
+            },
+          ]}
+        >
           {/* Header pill */}
           <View style={styles.headerPill}>
             <Ionicons name="sparkles" size={14} color={Colors.primary} />
@@ -130,7 +192,9 @@ export const DecideModal: React.FC<DecideModalProps> = ({
               onPress={handleReroll}
               style={styles.secondaryBtn}
             >
-              <Ionicons name="shuffle-outline" size={18} color={Colors.textCharcoal} />
+              <Animated.View style={{ transform: [{ rotate: spinInterpolate }] }}>
+                <Ionicons name="shuffle-outline" size={18} color={Colors.textCharcoal} />
+              </Animated.View>
               <Text style={styles.secondaryBtnText}>Pick Another</Text>
             </TouchableOpacity>
 
@@ -143,7 +207,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
               <Text style={styles.primaryBtnText}>Start Cooking</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

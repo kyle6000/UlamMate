@@ -64,7 +64,7 @@
   },
   {
     "id": "garlic-onion-prep",
-    "title": "Crush, Peel & Mince Garlic + Tear-Free Onions",
+    "title": "Crush, Peel & Finely Chop Garlic + Tear-Free Onions",
     "subtitle": "Master the knife techniques for the 2 most used aromatics",
     "icon": "restaurant-outline",
     "category": "Knife Skills",
@@ -85,7 +85,7 @@
       },
       {
         "stepNumber": 2,
-        "title": "Mincing Garlic Uniformly",
+        "title": "Finely Chopping Garlic",
         "instruction": "Cut off the tough root nub. Gather the crushed cloves into a pile. Hold the knife handle with your dominant hand and rest the palm of your other hand lightly on the spine near the tip. Rock the blade up and down across the pile until finely minced.",
         "heatLevel": "Off",
         "tip": "A sprinkle of salt on the garlic acts as an abrasive, helping crush it into a fine paste quickly."
@@ -128,7 +128,7 @@
     "overview": "Stove dials lie! One burner's 'medium' might be another's blast furnace. Instead of looking at your knob, learn to read the pan, the oil shimmer, and the sizzle sound.",
     "keyTakeaways": [
       "Low Heat: Gentle micro-bubbles, silent or soft murmuring, used for braising and simmering.",
-      "Medium Heat: Oil ripples like water, steady cheerful sizzle, ideal for sautéeing (gisa).",
+      "Medium Heat: Oil ripples like water, steady cheerful sizzle, ideal for sautéing.",
       "High Heat: Oil smokes lightly, aggressive loud hissing, used for searing meat and boiling soups."
     ],
     "steps": [
@@ -141,7 +141,7 @@
       },
       {
         "stepNumber": 2,
-        "title": "Medium Heat (The Filipino Gisa Sweet Spot)",
+        "title": "Medium Heat (The Sauté Sweet Spot)",
         "instruction": "Flame covers about 60% of the pan base. Cooking oil looks thin, shimmers like silk ribbons across the pan, but is NOT smoking. When you drop a single garlic piece, it fizzes gently within 1 second.",
         "heatLevel": "Medium",
         "tip": "If the garlic browns in under 10 seconds, your pan is too hot—pull it off the flame for 20 seconds!"
@@ -176,7 +176,7 @@
   },
   {
     "id": "gisa-base",
-    "title": "The Filipino 'Gisa' Base",
+    "title": "How to Sauté Garlic, Onions & Tomatoes",
     "subtitle": "The exact order and timing to sauté garlic, onions & tomatoes",
     "icon": "sparkles-outline",
     "category": "Foundations",

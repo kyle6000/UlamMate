@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,10 +15,150 @@ import { BasicsGuide } from '../../src/types';
 import { getBasicsGuides } from '../../src/db';
 import { Colors, Shadows } from '../../src/constants/theme';
 
+interface SkillCardProps {
+  guide: BasicsGuide;
+  index: number;
+  isExpanded: boolean;
+  onToggle: () => void;
+}
+
+const SkillCard: React.FC<SkillCardProps> = ({
+  guide,
+  index,
+  isExpanded,
+  onToggle,
+}) => {
+  const [entranceAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(14));
+  const [chevronAnim] = useState(() => new Animated.Value(isExpanded ? 1 : 0));
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(entranceAnim, {
+        toValue: 1,
+        duration: 320,
+        delay: Math.min(index * 60, 300),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 320,
+        delay: Math.min(index * 60, 300),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, []);
+
+  useEffect(() => {
+    Animated.timing(chevronAnim, {
+      toValue: isExpanded ? 1 : 0,
+      duration: 220,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [isExpanded]);
+
+  const categoryTag =
+    guide.category.toUpperCase() === 'FUNDAMENTALS'
+      ? `ESSENTIAL #${index + 1} · ${guide.readTime}`
+      : `${guide.category.toUpperCase()} · ${guide.readTime}`;
+
+  const chevronRotate = chevronAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.accordionCard,
+        Shadows.card,
+        {
+          opacity: entranceAnim,
+          transform: [{ translateY: slideAnim }],
+        },
+      ]}
+    >
+      {/* Header row (tap to toggle accordion) */}
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={onToggle}
+        style={styles.cardHeader}
+      >
+        <View style={styles.cardHeaderLeft}>
+          <Text style={styles.tagLabel}>{categoryTag}</Text>
+          <Text style={styles.cardTitle}>{guide.title}</Text>
+        </View>
+
+        <View style={styles.chevronBox}>
+          <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+            <Ionicons name="chevron-down" size={18} color={Colors.textMuted} />
+          </Animated.View>
+        </View>
+      </TouchableOpacity>
+
+      {/* Expanded Content */}
+      {isExpanded && (
+        <View style={styles.expandedContent}>
+          {/* Numbered Steps */}
+          <View style={styles.stepsList}>
+            {guide.steps.map((st) => (
+              <View key={st.stepNumber} style={styles.stepRow}>
+                {/* Step Number Circle */}
+                <View style={styles.stepNumCircle}>
+                  <Text style={styles.stepNumText}>{st.stepNumber}</Text>
+                </View>
+
+                {/* Step text */}
+                <Text style={styles.stepInstructionText}>
+                  {st.instruction}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Mistake to Avoid Callout Box */}
+          {guide.commonMistakes.length > 0 && (
+            <View style={styles.mistakeCallout}>
+              <Ionicons
+                name="warning-outline"
+                size={15}
+                color="#B91C1C"
+                style={{ marginTop: 1 }}
+              />
+              <Text style={styles.mistakeCalloutText}>
+                <Text style={{ fontWeight: '800' }}>Mistake to Avoid: </Text>
+                {guide.commonMistakes[0].solution ||
+                  guide.commonMistakes[0].mistake}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+    </Animated.View>
+  );
+};
+
 export default function BasicsScreen() {
   const guides = getBasicsGuides();
-  // Keep first card expanded by default, exactly like Screenshot 4!
   const [expandedIds, setExpandedIds] = useState<string[]>(['perfect-rice']);
+
+  const [headerFade] = useState(() => new Animated.Value(0));
+  const [headerSlide] = useState(() => new Animated.Value(-10));
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(headerFade, {
+        toValue: 1,
+        duration: 350,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(headerSlide, {
+        toValue: 0,
+        duration: 350,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, []);
 
   const toggleExpand = (id: string) => {
     if (Platform.OS !== 'web') {
@@ -39,90 +180,33 @@ export default function BasicsScreen() {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header matching Screenshot 4 */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Cooking Basics Hub</Text>
+        {/* Header */}
+        <Animated.View
+          style={[
+            styles.header,
+            {
+              opacity: headerFade,
+              transform: [{ translateY: headerSlide }],
+            },
+          ]}
+        >
+          <Text style={styles.headerTitle}>Kitchen Skills</Text>
           <Text style={styles.headerSubtitle}>
-            30-second visual guides for absolute beginners. No jargon.
+            Essential kitchen skills explained simply for first-time cooks.
           </Text>
-        </View>
+        </Animated.View>
 
         {/* Accordion Cards List */}
         <View style={styles.accordionList}>
-          {guides.map((guide, index) => {
-            const isExpanded = expandedIds.includes(guide.id);
-            const categoryTag =
-              guide.category.toUpperCase() === 'FUNDAMENTALS'
-                ? `ESSENTIAL #${index + 1} · ${guide.readTime}`
-                : `${guide.category.toUpperCase()} · ${guide.readTime}`;
-
-            return (
-              <View key={guide.id} style={[styles.accordionCard, Shadows.card]}>
-                {/* Header row (tap to toggle accordion) */}
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => toggleExpand(guide.id)}
-                  style={styles.cardHeader}
-                >
-                  <View style={styles.cardHeaderLeft}>
-                    <Text style={styles.tagLabel}>{categoryTag}</Text>
-                    <Text style={styles.cardTitle}>{guide.title}</Text>
-                  </View>
-
-                  <View style={styles.chevronBox}>
-                    <Ionicons
-                      name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                      size={18}
-                      color={Colors.textMuted}
-                    />
-                  </View>
-                </TouchableOpacity>
-
-                {/* Expanded Content (matching Screenshot 4) */}
-                {isExpanded && (
-                  <View style={styles.expandedContent}>
-                    {/* Numbered Steps */}
-                    <View style={styles.stepsList}>
-                      {guide.steps.map((st) => (
-                        <View key={st.stepNumber} style={styles.stepRow}>
-                          {/* Step Number Circle */}
-                          <View style={styles.stepNumCircle}>
-                            <Text style={styles.stepNumText}>
-                              {st.stepNumber}
-                            </Text>
-                          </View>
-
-                          {/* Step text */}
-                          <Text style={styles.stepInstructionText}>
-                            {st.instruction}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-
-                    {/* Mistake to Avoid Callout Box (Screenshot 4) */}
-                    {guide.commonMistakes.length > 0 && (
-                      <View style={styles.mistakeCallout}>
-                        <Ionicons
-                          name="warning-outline"
-                          size={15}
-                          color="#B91C1C"
-                          style={{ marginTop: 1 }}
-                        />
-                        <Text style={styles.mistakeCalloutText}>
-                          <Text style={{ fontWeight: '800' }}>
-                            Mistake to Avoid:{' '}
-                          </Text>
-                          {guide.commonMistakes[0].solution ||
-                            guide.commonMistakes[0].mistake}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          })}
+          {guides.map((guide, index) => (
+            <SkillCard
+              key={guide.id}
+              guide={guide}
+              index={index}
+              isExpanded={expandedIds.includes(guide.id)}
+              onToggle={() => toggleExpand(guide.id)}
+            />
+          ))}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -138,7 +222,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    paddingBottom: 28,
+    paddingBottom: 100,
   },
   header: {
     paddingHorizontal: 20,

@@ -16,8 +16,7 @@ import * as Haptics from 'expo-haptics';
 import { Recipe, RecipeIngredient, RecipeStep } from '../../src/types';
 import {
   getRecipeById,
-  isRecipeBookmarked,
-  toggleBookmark,
+  useBookmarks,
   recordCookingLog,
 } from '../../src/db';
 import { StepTimer } from '../../src/components/StepTimer';
@@ -29,9 +28,9 @@ export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
 
+  const { isBookmarked, toggleBookmark: toggleBm } = useBookmarks();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [loading, setLoading] = useState(true);
-  const [bookmarked, setBookmarked] = useState(false);
 
   // Modes: 'overview' | 'cooking'
   const [mode, setMode] = useState<'overview' | 'cooking'>('overview');
@@ -57,13 +56,13 @@ export default function RecipeDetailScreen() {
       const found = await getRecipeById(id);
       if (found) {
         setRecipe(found);
-        const bm = await isRecipeBookmarked(found.id);
-        setBookmarked(bm);
       }
       setLoading(false);
     }
     load();
   }, [id]);
+
+  const bookmarked = recipe ? isBookmarked(recipe.id) : false;
 
   if (loading || !recipe) {
     return (
@@ -82,8 +81,7 @@ export default function RecipeDetailScreen() {
         // ignore
       }
     }
-    const next = await toggleBookmark(recipe.id);
-    setBookmarked(next);
+    await toggleBm(recipe.id);
   };
 
   const handleTogglePrepped = (ingId: string) => {
