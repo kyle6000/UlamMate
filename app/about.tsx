@@ -3,13 +3,17 @@ import {
   View,
   Text,
   ScrollView,
+  TouchableOpacity,
   StyleSheet,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Shadows } from '../../src/constants/theme';
+import { Colors, Shadows } from '../src/constants/theme';
 
 export default function AboutScreen() {
+  const router = useRouter();
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
@@ -17,8 +21,16 @@ export default function AboutScreen() {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
+        {/* Header with Back Button */}
         <View style={styles.header}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.backRow}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons name="arrow-back" size={20} color={Colors.textCharcoal} />
+            <Text style={styles.backText}>Back</Text>
+          </TouchableOpacity>
           <Text style={styles.headerTitle}>About UlamMate</Text>
           <Text style={styles.headerSubtitle}>
             Your everyday Filipino cooking companion and recipe guide.
@@ -91,7 +103,7 @@ export default function AboutScreen() {
             © 2026 UlamMate · Developed by Kyle Benjamin
           </Text>
           <Text style={styles.footerVersionText}>
-            Version 1.0.0
+            Version 1.0.1
           </Text>
         </View>
       </ScrollView>
@@ -116,6 +128,18 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 6,
     paddingHorizontal: 4,
+  },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+    alignSelf: 'flex-start',
+  },
+  backText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.textCharcoal,
   },
   headerTitle: {
     fontSize: 22,

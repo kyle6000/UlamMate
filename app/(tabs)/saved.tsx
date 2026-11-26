@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Platform,
   Animated,
+  Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ import { Recipe, CookingLogEntry } from '../../src/types';
 import {
   getAllRecipes,
   getCookingHistory,
+  clearCookingHistory,
   useBookmarks,
 } from '../../src/db';
 import { Colors, Shadows } from '../../src/constants/theme';
@@ -124,6 +126,7 @@ export default function SavedScreen() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const { bookmarks: bookmarkedIds, toggleBookmark: toggleBm } = useBookmarks();
   const [history, setHistory] = useState<CookingLogEntry[]>([]);
+  const [confirmClearVisible, setConfirmClearVisible] = useState(false);
 
   const loadData = async () => {
     try {
@@ -151,6 +154,19 @@ export default function SavedScreen() {
       }
     }
     await toggleBm(id);
+  };
+
+  const handleConfirmClearHistory = async () => {
+    if (Platform.OS !== 'web') {
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (e) {
+        // ignore
+      }
+    }
+    await clearCookingHistory();
+    setHistory([]);
+    setConfirmClearVisible(false);
   };
 
   const bookmarkedRecipes = recipes.filter((r) =>
@@ -194,7 +210,7 @@ export default function SavedScreen() {
                 Tap the bookmark icon on any recipe to save it here for fast 1-tap cooking!
               </Text>
               <TouchableOpacity
-                onPress={() => router.push('/(tabs)')}
+                onPress={() => router.push('/(tabs)/decide')}
                 style={styles.exploreBtn}
               >
                 <Text style={styles.exploreBtnText}>Explore Ulam Ideas</Text>
@@ -206,9 +222,18 @@ export default function SavedScreen() {
         {/* Cooking History Section */}
         {history.length > 0 && (
           <View style={styles.historySection}>
-            <Text style={styles.historyHeading}>
-              Recent Cooking History ({history.length})
-            </Text>
+            <View style={styles.historyHeaderRow}>
+              <Text style={styles.historyHeading}>
+                Recent Cooking History ({history.length})
+              </Text>
+              <TouchableOpacity
+                onPress={() => setConfirmClearVisible(true)}
+                style={styles.clearHistoryBtn}
+              >
+                <Ionicons name="trash-outline" size={14} color="#DC2626" />
+                <Text style={styles.clearHistoryBtnText}>Clear</Text>
+              </TouchableOpacity>
+            </View>
             {history.map((log) => (
               <View key={log.id} style={styles.historyItem}>
                 <Ionicons name="checkmark-circle" size={16} color={Colors.accentGreenDark} />
@@ -234,6 +259,40 @@ export default function SavedScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Clear History Confirmation Modal */}
+      <Modal
+        visible={confirmClearVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmClearVisible(false)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={[styles.confirmCard, Shadows.popover]}>
+            <View style={styles.confirmIconCircle}>
+              <Ionicons name="trash-outline" size={26} color="#DC2626" />
+            </View>
+            <Text style={styles.confirmTitle}>Clear Cooking History?</Text>
+            <Text style={styles.confirmBody}>
+              This will permanently remove all {history.length} entries from your recent cooking history. This action cannot be undone.
+            </Text>
+            <View style={styles.confirmActions}>
+              <TouchableOpacity
+                onPress={() => setConfirmClearVisible(false)}
+                style={styles.confirmCancelBtn}
+              >
+                <Text style={styles.confirmCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleConfirmClearHistory}
+                style={styles.confirmDeleteBtn}
+              >
+                <Text style={styles.confirmDeleteText}>Clear History</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -349,11 +408,103 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 8,
   },
+  historyHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
   historyHeading: {
     fontSize: 14,
     fontWeight: '800',
     color: Colors.textCharcoal,
-    marginBottom: 4,
+  },
+  clearHistoryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  clearHistoryBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  confirmOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(25, 20, 15, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: Colors.surface,
+    borderRadius: 22,
+    padding: 22,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    gap: 10,
+  },
+  confirmIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  confirmTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
+    textAlign: 'center',
+  },
+  confirmBody: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+    marginTop: 8,
+  },
+  confirmCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    alignItems: 'center',
+  },
+  confirmCancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.textCharcoal,
+  },
+  confirmDeleteBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+  },
+  confirmDeleteText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.white,
   },
   historyItem: {
     flexDirection: 'row',

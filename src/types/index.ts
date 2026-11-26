@@ -8,6 +8,7 @@ export interface RecipeIngredient {
   name: string;
   amount: string;
   isPantryStaple: boolean;
+  isOptional?: boolean;
   substitutes: string[];
 }
 
@@ -52,6 +53,7 @@ export interface PantryItem {
   unit: string;
   defaultAmount: string;
   category?: string;
+  isCustom?: boolean;
 }
 
 export interface PantryCategory {

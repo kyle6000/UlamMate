@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,14 +6,17 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
-  Alert,
+  Modal,
+  BackHandler,
+  useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
-import { Recipe, RecipeIngredient, RecipeStep } from '../../src/types';
+import * as Speech from 'expo-speech';
+import { Recipe, RecipeIngredient } from '../../src/types';
 import {
   getRecipeById,
   useBookmarks,
@@ -24,9 +27,47 @@ import { SubstituteModal } from '../../src/components/SubstituteModal';
 import { TroubleshootModal } from '../../src/components/TroubleshootModal';
 import { Colors, Shadows } from '../../src/constants/theme';
 
+interface ActiveSwap {
+  ingredientId: string;
+  originalName: string;
+  substituteName: string;
+}
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function applyIngredientSwapsToText(
+  text: string,
+  swaps: Record<string, ActiveSwap>
+): string {
+  const swapList = Object.values(swaps);
+  if (swapList.length === 0 || !text) return text;
+  let result = text;
+  for (const swap of swapList) {
+    // Clean parentheticals e.g. "Soy Sauce (Toyo)" -> "Soy Sauce"
+    const baseName = swap.originalName.replace(/\s*\(.*?\)\s*/g, '').trim();
+    const singular = baseName.replace(/es$/i, '').replace(/s$/i, '');
+    const candidates = Array.from(
+      new Set(
+        [swap.originalName.trim(), baseName, singular].filter((s) => s.length >= 3)
+      )
+    );
+    // Sort longest first so "Soy Sauce (Toyo)" matches before "Soy Sauce"
+    candidates.sort((a, b) => b.length - a.length);
+    for (const term of candidates) {
+      const regex = new RegExp(`\\b${escapeRegex(term)}\\b`, 'gi');
+      result = result.replace(regex, swap.substituteName);
+    }
+  }
+  return result;
+}
+
 export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isCompact = width < 360;
 
   const { isBookmarked, toggleBookmark: toggleBm } = useBookmarks();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
@@ -39,15 +80,23 @@ export default function RecipeDetailScreen() {
   // Scaler: 1 or 2
   const [servingMultiplier, setServingMultiplier] = useState<1 | 2>(1);
 
-  // Prepped ingredients checklist
-  const [preppedIngredientIds, setPreppedIngredientIds] = useState<string[]>([]);
+  // Multi-ingredient substitute state (stores built-in originals so user can restore any/all anytime)
+  const [activeSwaps, setActiveSwaps] = useState<Record<string, ActiveSwap>>({});
+
+  // Text-to-speech state
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  // Timer running guard for back navigation
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
 
   // Modals
-  const [selectedSubIngredient, setSelectedSubIngredient] = useState<RecipeIngredient | null>(null);
+  const [selectedSubIngredient, setSelectedSubIngredient] =
+    useState<RecipeIngredient | null>(null);
   const [troubleshootVisible, setTroubleshootVisible] = useState(false);
   const [cookingCompleteVisible, setCookingCompleteVisible] = useState(false);
 
-  // Keep screen awake while in Step-by-Step cooking mode
+  // Keep screen awake while on recipe screen
   useKeepAwake();
 
   useEffect(() => {
@@ -62,6 +111,63 @@ export default function RecipeDetailScreen() {
     load();
   }, [id]);
 
+  // Stop speech when unmounting or changing steps/mode
+  const stopSpeech = useCallback(() => {
+    try {
+      Speech.stop();
+    } catch {
+      // ignore
+    }
+    setIsSpeaking(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, [stopSpeech]);
+
+  useEffect(() => {
+    stopSpeech();
+    setIsTimerRunning(false);
+  }, [currentStepIndex, mode, stopSpeech]);
+
+  const performBackNavigation = useCallback(() => {
+    stopSpeech();
+    setIsTimerRunning(false);
+    if (mode === 'cooking') {
+      setMode('overview');
+    } else {
+      router.back();
+    }
+  }, [mode, router, stopSpeech]);
+
+  const handleBackPress = useCallback(() => {
+    if (mode === 'cooking' && isTimerRunning) {
+      setLeaveConfirmVisible(true);
+      return true;
+    }
+    performBackNavigation();
+    return true;
+  }, [mode, isTimerRunning, performBackNavigation]);
+
+  // Intercept Android hardware back button when timer is running
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (mode === 'cooking' && isTimerRunning) {
+        setLeaveConfirmVisible(true);
+        return true;
+      }
+      if (mode === 'cooking') {
+        stopSpeech();
+        setMode('overview');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [mode, isTimerRunning, stopSpeech]);
+
   const bookmarked = recipe ? isBookmarked(recipe.id) : false;
 
   if (loading || !recipe) {
@@ -73,35 +179,30 @@ export default function RecipeDetailScreen() {
     );
   }
 
+  const scaledPrepMins =
+    servingMultiplier === 2 ? recipe.prepTimeMins * 2 : recipe.prepTimeMins;
+  const scaledCookMins =
+    servingMultiplier === 2
+      ? Math.round(recipe.cookTimeMins * 1.25)
+      : recipe.cookTimeMins;
+  const scaledTotalMins = scaledPrepMins + scaledCookMins;
+
   const handleToggleBookmark = async () => {
     if (Platform.OS !== 'web') {
       try {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch (e) {
+      } catch {
         // ignore
       }
     }
     await toggleBm(recipe.id);
   };
 
-  const handleTogglePrepped = (ingId: string) => {
-    if (Platform.OS !== 'web') {
-      try {
-        Haptics.selectionAsync();
-      } catch (e) {
-        // ignore
-      }
-    }
-    setPreppedIngredientIds((prev) =>
-      prev.includes(ingId) ? prev.filter((i) => i !== ingId) : [...prev, ingId]
-    );
-  };
-
   const handleStartCooking = () => {
     if (Platform.OS !== 'web') {
       try {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      } catch (e) {
+      } catch {
         // ignore
       }
     }
@@ -113,7 +214,7 @@ export default function RecipeDetailScreen() {
     if (Platform.OS !== 'web') {
       try {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch (e) {
+      } catch {
         // ignore
       }
     }
@@ -126,7 +227,7 @@ export default function RecipeDetailScreen() {
     if (Platform.OS !== 'web') {
       try {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch (e) {
+      } catch {
         // ignore
       }
     }
@@ -136,10 +237,12 @@ export default function RecipeDetailScreen() {
   };
 
   const handleFinishCooking = async () => {
+    stopSpeech();
+    setIsTimerRunning(false);
     if (Platform.OS !== 'web') {
       try {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch (e) {
+      } catch {
         // ignore
       }
     }
@@ -147,10 +250,8 @@ export default function RecipeDetailScreen() {
     setCookingCompleteVisible(true);
   };
 
-  // Helper to scale amounts for 1x vs 2x
   const scaleAmount = (amountStr: string, multiplier: number) => {
     if (multiplier === 1) return amountStr;
-    // Replace numbers with 2x
     return amountStr.replace(/(\d+(\.\d+)?)/g, (match) => {
       const num = parseFloat(match);
       return (num * multiplier).toString();
@@ -158,6 +259,88 @@ export default function RecipeDetailScreen() {
   };
 
   const currentStep = recipe.steps[currentStepIndex];
+  const stepInstructionDisplay = applyIngredientSwapsToText(
+    currentStep.instruction,
+    activeSwaps
+  );
+  const stepSensoryDisplay = applyIngredientSwapsToText(
+    currentStep.sensoryCue,
+    activeSwaps
+  );
+
+  const handleToggleSpeech = () => {
+    if (isSpeaking) {
+      stopSpeech();
+      return;
+    }
+    const textToSpeak = stepSensoryDisplay
+      ? `Step ${currentStep.stepNumber}. ${stepInstructionDisplay}. What to look for: ${stepSensoryDisplay}`
+      : `Step ${currentStep.stepNumber}. ${stepInstructionDisplay}`;
+
+    setIsSpeaking(true);
+    try {
+      Speech.speak(textToSpeak, {
+        language: 'en-US',
+        rate: 0.95,
+        onDone: () => setIsSpeaking(false),
+        onStopped: () => setIsSpeaking(false),
+        onError: () => setIsSpeaking(false),
+      });
+    } catch {
+      setIsSpeaking(false);
+    }
+  };
+
+  const handleSelectSubstitute = (substituteName: string) => {
+    if (!selectedSubIngredient) return;
+    if (Platform.OS !== 'web') {
+      try {
+        Haptics.selectionAsync();
+      } catch {
+        // ignore
+      }
+    }
+    const ingId = selectedSubIngredient.id;
+    const ingName = selectedSubIngredient.name;
+    setActiveSwaps((prev) => ({
+      ...prev,
+      [ingId]: {
+        ingredientId: ingId,
+        originalName: ingName,
+        substituteName,
+      },
+    }));
+    setSelectedSubIngredient(null);
+  };
+
+  const handleRestoreIngredient = (ingredientId: string) => {
+    if (Platform.OS !== 'web') {
+      try {
+        Haptics.selectionAsync();
+      } catch {
+        // ignore
+      }
+    }
+    setActiveSwaps((prev) => {
+      const next = { ...prev };
+      delete next[ingredientId];
+      return next;
+    });
+    setSelectedSubIngredient(null);
+  };
+
+  const handleRestoreAll = () => {
+    if (Platform.OS !== 'web') {
+      try {
+        Haptics.selectionAsync();
+      } catch {
+        // ignore
+      }
+    }
+    setActiveSwaps({});
+  };
+
+  const swapCount = Object.keys(activeSwaps).length;
 
   const getHeatBadgeProps = (heat: string) => {
     switch (heat) {
@@ -177,27 +360,28 @@ export default function RecipeDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      {/* Top Navigation Bar */}
+      {/* Top Navigation Bar (equal left/right widths so Screen Awake ON is truly centered) */}
       <View style={styles.navBar}>
-        <TouchableOpacity
-          onPress={() => (mode === 'cooking' ? setMode('overview') : router.back())}
-          style={styles.navBackBtn}
-        >
-          <Ionicons
-            name={mode === 'cooking' ? 'chevron-back' : 'arrow-back'}
-            size={22}
-            color={Colors.textCharcoal}
-          />
-          <Text style={styles.navBackText}>
-            {mode === 'cooking' ? 'Overview' : 'Back'}
-          </Text>
-        </TouchableOpacity>
+        <View style={[styles.navSideLeft, isCompact && { width: 76 }]}>
+          <TouchableOpacity onPress={handleBackPress} style={styles.navBackBtn}>
+            <Ionicons
+              name={mode === 'cooking' ? 'chevron-back' : 'arrow-back'}
+              size={22}
+              color={Colors.textCharcoal}
+            />
+            <Text style={styles.navBackText}>
+              {mode === 'cooking' ? 'Overview' : 'Back'}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         <View style={styles.navCenter}>
           {mode === 'cooking' ? (
             <View style={styles.awakeBadge}>
               <View style={styles.awakeDot} />
-              <Text style={styles.awakeText}>Screen Awake ON</Text>
+              <Text style={styles.awakeText} numberOfLines={1}>
+                Screen Awake ON
+              </Text>
             </View>
           ) : (
             <Text style={styles.navTitle} numberOfLines={1}>
@@ -206,7 +390,7 @@ export default function RecipeDetailScreen() {
           )}
         </View>
 
-        <View style={styles.navRight}>
+        <View style={[styles.navSideRight, isCompact && { width: 76 }]}>
           <TouchableOpacity
             onPress={handleToggleBookmark}
             style={styles.navIconBtn}
@@ -224,7 +408,10 @@ export default function RecipeDetailScreen() {
       {mode === 'overview' ? (
         <ScrollView
           style={styles.scrollContainer}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            isCompact && { padding: 14, paddingBottom: 36 },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           {/* Hero Recipe Card */}
@@ -261,7 +448,7 @@ export default function RecipeDetailScreen() {
               <View style={[styles.metaBadge, styles.timeMeta]}>
                 <Ionicons name="time-outline" size={14} color={Colors.tagTime} />
                 <Text style={styles.timeMetaText}>
-                  {recipe.totalTimeMins} mins total ({recipe.prepTimeMins}m prep / {recipe.cookTimeMins}m cook)
+                  {scaledTotalMins} mins total ({scaledPrepMins}m prep / {scaledCookMins}m cook)
                 </Text>
               </View>
 
@@ -270,6 +457,11 @@ export default function RecipeDetailScreen() {
                 <Text style={styles.skillMetaText}>{recipe.skillLevel}</Text>
               </View>
             </View>
+
+            {/* Estimated Price Disclaimer */}
+            <Text style={styles.priceDisclaimer}>
+              * Estimated cost only; ingredient prices may vary depending on current market rates.
+            </Text>
 
             {/* Why It Fits Callout */}
             <View style={styles.whyBox}>
@@ -328,46 +520,81 @@ export default function RecipeDetailScreen() {
           <View style={styles.subHintBanner}>
             <Ionicons name="swap-horizontal" size={16} color={Colors.accentGreenDark} />
             <Text style={styles.subHintBannerText}>
-              Missing something? Tap any ingredient below for household substitutes!
+              Missing something? Tap Substitutes on any ingredient to swap it across the checklist & cooking steps.
             </Text>
           </View>
 
-          {/* Ingredients list with checkmarks */}
-          <View style={[styles.ingredientsCard, Shadows.card]}>
-            {recipe.ingredients.map((ing) => {
-              const isPrepped = preppedIngredientIds.includes(ing.id);
-              return (
-                <View key={ing.id} style={styles.ingredientItemRow}>
-                  {/* Checkbox */}
-                  <TouchableOpacity
-                    onPress={() => handleTogglePrepped(ing.id)}
-                    style={[
-                      styles.checkbox,
-                      isPrepped && styles.checkboxChecked,
-                    ]}
-                  >
-                    {isPrepped && (
-                      <Ionicons name="checkmark" size={15} color={Colors.white} />
-                    )}
-                  </TouchableOpacity>
+          {/* Active Substitutes Restore Bar */}
+          {swapCount > 0 && (
+            <View style={styles.activeSwapCard}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.activeSwapTitle}>
+                  {swapCount} {swapCount === 1 ? 'Ingredient' : 'Ingredients'} Swapped
+                </Text>
+                <Text style={styles.activeSwapSub}>
+                  Updated in checklist & step-by-step instructions:{' '}
+                  {Object.values(activeSwaps)
+                    .map((s) => `${s.originalName} → ${s.substituteName}`)
+                    .join(', ')}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={handleRestoreAll}
+                style={styles.restoreInlineBtn}
+              >
+                <Ionicons name="refresh" size={13} color={Colors.primaryDark} />
+                <Text style={styles.restoreInlineText}>Restore All</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
-                  {/* Name and Amount */}
-                  <TouchableOpacity
-                    style={styles.ingTextCol}
-                    onPress={() => handleTogglePrepped(ing.id)}
-                  >
-                    <Text
-                      style={[
-                        styles.ingName,
-                        isPrepped && styles.ingNameChecked,
-                      ]}
-                    >
-                      {ing.name}
-                    </Text>
+          {/* Ingredients list (clean list without non-functional checkboxes) */}
+          <View style={[styles.ingredientsCard, Shadows.card]}>
+            {recipe.ingredients.map((ing, idx) => {
+              const swap = activeSwaps[ing.id];
+              const isSwapped = !!swap;
+              const displayName = swap ? swap.substituteName : ing.name;
+
+              return (
+                <View key={`${ing.id}_${idx}`} style={styles.ingredientItemRow}>
+                  <View
+                    style={[
+                      styles.ingDot,
+                      ing.isOptional && styles.ingDotOptional,
+                      isSwapped && styles.ingDotSwapped,
+                    ]}
+                  />
+
+                  <View style={styles.ingTextCol}>
+                    <View style={styles.ingNameRow}>
+                      <Text
+                        style={[
+                          styles.ingName,
+                          isSwapped && styles.ingNameSwapped,
+                        ]}
+                      >
+                        {displayName}
+                      </Text>
+                      {ing.isOptional && (
+                        <View style={styles.optionalPill}>
+                          <Text style={styles.optionalPillText}>Optional</Text>
+                        </View>
+                      )}
+                      {isSwapped && (
+                        <View style={styles.swappedPill}>
+                          <Text style={styles.swappedPillText}>Swapped</Text>
+                        </View>
+                      )}
+                    </View>
                     <Text style={styles.ingAmount}>
                       {scaleAmount(ing.amount, servingMultiplier)}
                     </Text>
-                  </TouchableOpacity>
+                    {swap && (
+                      <Text style={styles.originalHint}>
+                        Original: {swap.originalName}
+                      </Text>
+                    )}
+                  </View>
 
                   {/* Substitute button */}
                   {ing.substitutes.length > 0 && (
@@ -375,8 +602,14 @@ export default function RecipeDetailScreen() {
                       onPress={() => setSelectedSubIngredient(ing)}
                       style={styles.subBadgeBtn}
                     >
-                      <Ionicons name="swap-horizontal" size={13} color={Colors.primary} />
-                      <Text style={styles.subBadgeBtnText}>Substitutes</Text>
+                      <Ionicons
+                        name="swap-horizontal"
+                        size={13}
+                        color={Colors.primary}
+                      />
+                      <Text style={styles.subBadgeBtnText}>
+                        {isSwapped ? 'Change' : 'Substitutes'}
+                      </Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -440,9 +673,9 @@ export default function RecipeDetailScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View style={[styles.activeStepCard, Shadows.card]}>
-              {/* Heat level badge */}
+              {/* Heat level badge + AI Text-to-Speech Button */}
               <View style={styles.stepBadgeHeader}>
-                {currentStep.heatLevel && (
+                {currentStep.heatLevel ? (
                   <View
                     style={[
                       styles.heatPill,
@@ -468,16 +701,41 @@ export default function RecipeDetailScreen() {
                       {getHeatBadgeProps(currentStep.heatLevel).label}
                     </Text>
                   </View>
+                ) : (
+                  <View />
                 )}
+
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={handleToggleSpeech}
+                  style={[
+                    styles.ttsBtn,
+                    isSpeaking && styles.ttsBtnActive,
+                  ]}
+                >
+                  <Ionicons
+                    name={isSpeaking ? 'volume-high' : 'volume-medium-outline'}
+                    size={16}
+                    color={isSpeaking ? Colors.white : Colors.primaryDark}
+                  />
+                  <Text
+                    style={[
+                      styles.ttsBtnText,
+                      isSpeaking && styles.ttsBtnTextActive,
+                    ]}
+                  >
+                    {isSpeaking ? 'Stop Audio' : 'Read Aloud'}
+                  </Text>
+                </TouchableOpacity>
               </View>
 
-              {/* Instruction */}
+              {/* Instruction (with active substitute applied if any) */}
               <Text style={styles.stepInstructionText}>
-                {currentStep.instruction}
+                {stepInstructionDisplay}
               </Text>
 
-              {/* Sensory Cue Box ("What to look/listen/smell for") */}
-              {currentStep.sensoryCue ? (
+              {/* Sensory Cue Box */}
+              {stepSensoryDisplay ? (
                 <View style={styles.sensoryCueBox}>
                   <View style={styles.sensoryCueHeader}>
                     <Ionicons name="eye" size={16} color={Colors.accentGreenDark} />
@@ -486,24 +744,24 @@ export default function RecipeDetailScreen() {
                     </Text>
                   </View>
                   <Text style={styles.sensoryCueText}>
-                    {currentStep.sensoryCue}
+                    {stepSensoryDisplay}
                   </Text>
                 </View>
               ) : null}
 
-              {/* Step Countdown Timer if timerSeconds > 0 */}
+              {/* Step Countdown Timer */}
               {currentStep.timerSeconds > 0 && (
                 <StepTimer
                   initialSeconds={currentStep.timerSeconds}
                   stepNumber={currentStep.stepNumber}
-                  onTimerComplete={(step) => {
-                    // Trigger haptic alert
+                  onRunningChange={setIsTimerRunning}
+                  onTimerComplete={() => {
                     if (Platform.OS !== 'web') {
                       try {
                         Haptics.notificationAsync(
                           Haptics.NotificationFeedbackType.Success
                         );
-                      } catch (e) {
+                      } catch {
                         // ignore
                       }
                     }
@@ -580,6 +838,17 @@ export default function RecipeDetailScreen() {
       <SubstituteModal
         visible={!!selectedSubIngredient}
         ingredient={selectedSubIngredient}
+        activeSubstitute={
+          selectedSubIngredient
+            ? activeSwaps[selectedSubIngredient.id]?.substituteName || null
+            : null
+        }
+        onSelectSubstitute={handleSelectSubstitute}
+        onRestoreOriginal={
+          selectedSubIngredient
+            ? () => handleRestoreIngredient(selectedSubIngredient.id)
+            : undefined
+        }
         onClose={() => setSelectedSubIngredient(null)}
       />
 
@@ -590,6 +859,43 @@ export default function RecipeDetailScreen() {
         troubleshooting={recipe.troubleshooting}
         onClose={() => setTroubleshootVisible(false)}
       />
+
+      {/* Timer Running Back Confirmation Modal */}
+      <Modal
+        visible={leaveConfirmVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLeaveConfirmVisible(false)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={[styles.confirmCard, Shadows.popover]}>
+            <View style={styles.confirmIconBox}>
+              <Ionicons name="timer-outline" size={28} color="#D97706" />
+            </View>
+            <Text style={styles.confirmTitle}>Timer Is Still Running</Text>
+            <Text style={styles.confirmBody}>
+              Your cooking timer is currently active. Going back now will stop and reset the timer. Are you sure you want to leave?
+            </Text>
+            <View style={styles.confirmActions}>
+              <TouchableOpacity
+                onPress={() => setLeaveConfirmVisible(false)}
+                style={styles.confirmKeepBtn}
+              >
+                <Text style={styles.confirmKeepText}>Keep Cooking</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setLeaveConfirmVisible(false);
+                  performBackNavigation();
+                }}
+                style={styles.confirmLeaveBtn}
+              >
+                <Text style={styles.confirmLeaveText}>Leave Anyway</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Cooking Complete Celebration Modal */}
       {cookingCompleteVisible && (
@@ -653,11 +959,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderWarm,
     backgroundColor: Colors.surface,
+  },
+  navSideLeft: {
+    width: 92,
+    alignItems: 'flex-start',
+  },
+  navSideRight: {
+    width: 92,
+    alignItems: 'flex-end',
   },
   navBackBtn: {
     flexDirection: 'row',
@@ -673,7 +987,7 @@ const styles = StyleSheet.create({
   navCenter: {
     flex: 1,
     alignItems: 'center',
-    paddingHorizontal: 8,
+    justifyContent: 'center',
   },
   navTitle: {
     fontSize: 15,
@@ -702,10 +1016,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.accentGreenDark,
   },
-  navRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
   navIconBtn: {
     padding: 6,
   },
@@ -724,6 +1034,13 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderWarm,
     marginBottom: 20,
   },
+  heroDishPhoto: {
+    width: '100%',
+    height: 180,
+    borderRadius: 14,
+    marginBottom: 14,
+    backgroundColor: Colors.surfaceSoft,
+  },
   heroTop: {
     flexDirection: 'row',
     gap: 14,
@@ -731,9 +1048,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   heroIconBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 18,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -763,7 +1080,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 14,
+    marginBottom: 8,
   },
   metaBadge: {
     flexDirection: 'row',
@@ -796,6 +1113,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: Colors.accentGreenDark,
+  },
+  priceDisclaimer: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    fontStyle: 'italic',
+    marginBottom: 12,
+    lineHeight: 15,
   },
   whyBox: {
     flexDirection: 'row',
@@ -873,6 +1197,43 @@ const styles = StyleSheet.create({
     color: Colors.accentGreenDark,
     fontWeight: '600',
   },
+  activeSwapCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.primaryLight,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: Colors.primarySoftBorder,
+  },
+  activeSwapTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.primaryDark,
+  },
+  activeSwapSub: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 1,
+  },
+  restoreInlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.primarySoftBorder,
+  },
+  restoreInlineText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+  },
   ingredientsCard: {
     backgroundColor: Colors.surface,
     borderRadius: 18,
@@ -888,35 +1249,69 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 4,
   },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: Colors.borderWarm,
-    backgroundColor: Colors.surfaceSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxChecked: {
+  ingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
+  },
+  ingDotOptional: {
+    backgroundColor: Colors.textMuted,
+  },
+  ingDotSwapped: {
+    backgroundColor: Colors.accentGreenDark,
   },
   ingTextCol: {
     flex: 1,
+  },
+  ingNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   ingName: {
     fontSize: 14,
     fontWeight: '600',
     color: Colors.textCharcoal,
   },
-  ingNameChecked: {
-    textDecorationLine: 'line-through',
-    color: Colors.textMuted,
+  ingNameSwapped: {
+    color: Colors.accentGreenDark,
+    fontWeight: '700',
+  },
+  optionalPill: {
+    backgroundColor: Colors.surfaceSoft,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+  },
+  optionalPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  swappedPill: {
+    backgroundColor: Colors.accentGreenLight,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  swappedPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Colors.accentGreenDark,
   },
   ingAmount: {
     fontSize: 12,
     color: Colors.textMuted,
+    marginTop: 1,
+  },
+  originalHint: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    fontStyle: 'italic',
     marginTop: 1,
   },
   subBadgeBtn: {
@@ -1027,6 +1422,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   heatPill: {
     flexDirection: 'row',
@@ -1039,6 +1436,29 @@ const styles = StyleSheet.create({
   heatPillText: {
     fontSize: 12,
     fontWeight: '800',
+  },
+  ttsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.primarySoftBorder,
+  },
+  ttsBtnActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primaryDark,
+  },
+  ttsBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+  },
+  ttsBtnTextActive: {
+    color: Colors.white,
   },
   stepInstructionText: {
     fontSize: 17,
@@ -1150,6 +1570,76 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: Colors.white,
+  },
+  confirmOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(25, 20, 15, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 350,
+    backgroundColor: Colors.surface,
+    borderRadius: 22,
+    padding: 22,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    gap: 10,
+  },
+  confirmIconBox: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
+    textAlign: 'center',
+  },
+  confirmBody: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+    marginTop: 8,
+  },
+  confirmKeepBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+  },
+  confirmKeepText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.white,
+  },
+  confirmLeaveBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    alignItems: 'center',
+  },
+  confirmLeaveText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#DC2626',
   },
   celebrationOverlay: {
     position: 'absolute',

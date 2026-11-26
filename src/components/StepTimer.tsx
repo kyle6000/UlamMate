@@ -8,32 +8,55 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useAudioPlayer } from 'expo-audio';
 import { Colors } from '../constants/theme';
+
+const tickSoundSource = require('../../assets/sounds/tick.wav');
+const alarmSoundSource = require('../../assets/sounds/alarm.wav');
 
 interface StepTimerProps {
   initialSeconds: number;
   stepNumber: number;
   onTimerComplete?: (stepNumber: number) => void;
+  onRunningChange?: (running: boolean) => void;
 }
 
 export const StepTimer: React.FC<StepTimerProps> = ({
   initialSeconds,
   stepNumber,
   onTimerComplete,
+  onRunningChange,
 }) => {
   const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
   const [isRunning, setIsRunning] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
   const timerRef = useRef<any>(null);
 
+  const tickPlayer = useAudioPlayer(tickSoundSource);
+  const alarmPlayer = useAudioPlayer(alarmSoundSource);
+
+  const playSound = (player: ReturnType<typeof useAudioPlayer>) => {
+    try {
+      player.seekTo(0);
+      player.play();
+    } catch (e) {
+      // ignore audio playback errors on unsupported environments
+    }
+  };
+
   useEffect(() => {
     setSecondsLeft(initialSeconds);
     setIsRunning(false);
     setIsCompleted(false);
+    onRunningChange?.(false);
     if (timerRef.current) {
       clearInterval(timerRef.current);
     }
   }, [initialSeconds, stepNumber]);
+
+  useEffect(() => {
+    onRunningChange?.(isRunning);
+  }, [isRunning, onRunningChange]);
 
   useEffect(() => {
     if (isRunning) {
@@ -43,6 +66,7 @@ export const StepTimer: React.FC<StepTimerProps> = ({
             clearInterval(timerRef.current);
             setIsRunning(false);
             setIsCompleted(true);
+            playSound(alarmPlayer);
             if (Platform.OS !== 'web') {
               try {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -81,8 +105,13 @@ export const StepTimer: React.FC<StepTimerProps> = ({
       setSecondsLeft(initialSeconds);
       setIsCompleted(false);
       setIsRunning(true);
+      playSound(tickPlayer);
     } else {
-      setIsRunning(!isRunning);
+      const nextRunning = !isRunning;
+      if (nextRunning) {
+        playSound(tickPlayer);
+      }
+      setIsRunning(nextRunning);
     }
   };
 

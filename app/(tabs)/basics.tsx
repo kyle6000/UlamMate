@@ -7,6 +7,8 @@ import {
   StyleSheet,
   Platform,
   Animated,
+  LayoutAnimation,
+  UIManager,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +16,13 @@ import * as Haptics from 'expo-haptics';
 import { BasicsGuide } from '../../src/types';
 import { getBasicsGuides } from '../../src/db';
 import { Colors, Shadows } from '../../src/constants/theme';
+
+if (
+  Platform.OS === 'android' &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 interface SkillCardProps {
   guide: BasicsGuide;
@@ -31,6 +40,9 @@ const SkillCard: React.FC<SkillCardProps> = ({
   const [entranceAnim] = useState(() => new Animated.Value(0));
   const [slideAnim] = useState(() => new Animated.Value(14));
   const [chevronAnim] = useState(() => new Animated.Value(isExpanded ? 1 : 0));
+  const [pressScale] = useState(() => new Animated.Value(1));
+  const [contentOpacity] = useState(() => new Animated.Value(isExpanded ? 1 : 0));
+  const [contentSlide] = useState(() => new Animated.Value(isExpanded ? 0 : -6));
 
   useEffect(() => {
     Animated.parallel([
@@ -50,12 +62,43 @@ const SkillCard: React.FC<SkillCardProps> = ({
   }, []);
 
   useEffect(() => {
-    Animated.timing(chevronAnim, {
-      toValue: isExpanded ? 1 : 0,
-      duration: 220,
+    Animated.parallel([
+      Animated.timing(chevronAnim, {
+        toValue: isExpanded ? 1 : 0,
+        duration: 240,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(contentOpacity, {
+        toValue: isExpanded ? 1 : 0,
+        duration: 240,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(contentSlide, {
+        toValue: isExpanded ? 0 : -6,
+        friction: 7,
+        tension: 70,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, [isExpanded]);
+
+  const handlePressIn = () => {
+    Animated.spring(pressScale, {
+      toValue: 0.97,
+      friction: 6,
+      tension: 120,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
-  }, [isExpanded]);
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      friction: 4,
+      tension: 100,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
 
   const categoryTag =
     guide.category.toUpperCase() === 'FUNDAMENTALS'
@@ -74,14 +117,16 @@ const SkillCard: React.FC<SkillCardProps> = ({
         Shadows.card,
         {
           opacity: entranceAnim,
-          transform: [{ translateY: slideAnim }],
+          transform: [{ translateY: slideAnim }, { scale: pressScale }],
         },
       ]}
     >
       {/* Header row (tap to toggle accordion) */}
       <TouchableOpacity
-        activeOpacity={0.8}
+        activeOpacity={0.85}
         onPress={onToggle}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
         style={styles.cardHeader}
       >
         <View style={styles.cardHeaderLeft}>
@@ -98,17 +143,23 @@ const SkillCard: React.FC<SkillCardProps> = ({
 
       {/* Expanded Content */}
       {isExpanded && (
-        <View style={styles.expandedContent}>
+        <Animated.View
+          style={[
+            styles.expandedContent,
+            {
+              opacity: contentOpacity,
+              transform: [{ translateY: contentSlide }],
+            },
+          ]}
+        >
           {/* Numbered Steps */}
           <View style={styles.stepsList}>
             {guide.steps.map((st) => (
               <View key={st.stepNumber} style={styles.stepRow}>
-                {/* Step Number Circle */}
                 <View style={styles.stepNumCircle}>
                   <Text style={styles.stepNumText}>{st.stepNumber}</Text>
                 </View>
 
-                {/* Step text */}
                 <Text style={styles.stepInstructionText}>
                   {st.instruction}
                 </Text>
@@ -132,7 +183,7 @@ const SkillCard: React.FC<SkillCardProps> = ({
               </Text>
             </View>
           )}
-        </View>
+        </Animated.View>
       )}
     </Animated.View>
   );
@@ -167,6 +218,7 @@ export default function BasicsScreen() {
       } catch (e) {
         // ignore
       }
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     }
     setExpandedIds((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
@@ -180,7 +232,6 @@ export default function BasicsScreen() {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
         <Animated.View
           style={[
             styles.header,
@@ -196,7 +247,6 @@ export default function BasicsScreen() {
           </Text>
         </Animated.View>
 
-        {/* Accordion Cards List */}
         <View style={styles.accordionList}>
           {guides.map((guide, index) => (
             <SkillCard

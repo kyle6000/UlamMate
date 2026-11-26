@@ -3,7 +3,7 @@
     "name": "UlamMate",
     "slug": "ulammate",
     "scheme": "ulammate",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,7 +14,7 @@
       "package": "com.ulammate.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundColor": "#00000000"
+        "backgroundColor": "#D95D39"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -37,11 +37,12 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 240,
+          "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFDF9"
+          "backgroundColor": "#D95D39"
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "extra": {
       "router": {

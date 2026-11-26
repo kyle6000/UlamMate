@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,182 +6,201 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
-  RefreshControl,
   Image,
   Animated,
+  useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Recipe } from '../../src/types';
 import {
   getAllRecipes,
+  getUserName,
   useBookmarks,
 } from '../../src/db';
-import { RecipeCard } from '../../src/components/RecipeCard';
-import { DecideModal } from '../../src/components/DecideModal';
 import { Colors, Shadows } from '../../src/constants/theme';
 
-export default function DecideScreen() {
-  const router = useRouter();
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const { bookmarks, toggleBookmark: handleToggleBookmark } = useBookmarks();
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+type TimePeriod = 'morning' | 'afternoon' | 'evening';
 
-  // Filters
-  const [selectedBudget, setSelectedBudget] = useState<string>('Any Budget');
-  const [selectedTime, setSelectedTime] = useState<string>('Any Time');
-  const [selectedSkill, setSelectedSkill] = useState<string>('Any Skill');
+const DAILY_SUGGESTION_KEY = 'ulammate_time_suggestion_v1';
 
-  // Decide For Me Modal state
-  const [decideModalVisible, setDecideModalVisible] = useState(false);
-  const [chosenRecipe, setChosenRecipe] = useState<Recipe | null>(null);
+const MORNING_DISH_IDS = [
+  'scrambled-egg-tomatoes',
+  'tortang-talong',
+  'ginisang-sardinas-egg',
+  'corned-beef-guisado',
+  'arroz-caldo',
+  'tortang-giniling',
+  'ginisang-pechay-tokwa',
+];
 
-  // Animations
-  const [headerFade] = useState(() => new Animated.Value(0));
-  const [headerTranslateY] = useState(() => new Animated.Value(-12));
-  const [heroScale] = useState(() => new Animated.Value(0.92));
-  const [heroFade] = useState(() => new Animated.Value(0));
-  const [pulseAnim] = useState(() => new Animated.Value(1));
-  const [btnScale] = useState(() => new Animated.Value(1));
+const AFTERNOON_DISH_IDS = [
+  'classic-chicken-adobo',
+  'pork-sinigang',
+  'pork-menudo',
+  'chicken-afritada',
+  'pork-bistek-tagalog',
+  'ginisang-munggo',
+  'pinakbet-tagalog',
+  'bistek-bangus',
+  'sarciadong-isda',
+  'chicken-curry-filipino',
+];
 
-  useEffect(() => {
-    // Initial entrance animations
-    Animated.parallel([
-      Animated.timing(headerFade, {
-        toValue: 1,
-        duration: 350,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-      Animated.spring(headerTranslateY, {
-        toValue: 0,
-        friction: 8,
-        tension: 50,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-      Animated.timing(heroFade, {
-        toValue: 1,
-        duration: 400,
-        delay: 100,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-      Animated.spring(heroScale, {
-        toValue: 1,
-        friction: 7,
-        tension: 45,
-        delay: 100,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    ]).start();
+const EVENING_DISH_IDS = [
+  'chicken-tinola',
+  'nilagang-baboy',
+  'sinigang-bangus',
+  'pork-humba',
+  'pork-pochero',
+  'sinampalukang-manok',
+  'arroz-caldo',
+  'laing-bicol',
+  'crispy-tofu-sisig',
+  'canned-tuna-sisig',
+];
 
-    // Gentle continuous breathing pulse on hero badge
-    const pulseLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.08,
-          duration: 1200,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1200,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-      ])
-    );
-    pulseLoop.start();
-
-    return () => {
-      pulseLoop.stop();
+function getTimeContext(date: Date = new Date()): {
+  period: TimePeriod;
+  greetingPrefix: string;
+  periodLabel: string;
+  icon: keyof typeof Ionicons.glyphMap;
+} {
+  const hour = date.getHours();
+  if (hour < 12) {
+    return {
+      period: 'morning',
+      greetingPrefix: 'Magandang araw',
+      periodLabel: 'Morning Pick · Great for Breakfast',
+      icon: 'sunny-outline',
     };
-  }, []);
-
-  const loadData = async () => {
-    try {
-      const allRecipes = await getAllRecipes();
-      setRecipes(allRecipes);
-    } catch (e) {
-      console.warn('Error loading recipes:', e);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+  }
+  if (hour < 18) {
+    return {
+      period: 'afternoon',
+      greetingPrefix: 'Magandang hapon',
+      periodLabel: 'Afternoon Pick · Hearty Lunch Idea',
+      icon: 'partly-sunny-outline',
+    };
+  }
+  return {
+    period: 'evening',
+    greetingPrefix: 'Magandang gabi',
+    periodLabel: 'Evening Pick · Comforting Dinner',
+    icon: 'moon-outline',
   };
+}
+
+export default function KusinaDashboardScreen() {
+  const router = useRouter();
+  const { bookmarks } = useBookmarks();
+  const { width } = useWindowDimensions();
+  const isNarrow = width < 340;
+
+  const [userName, setUserName] = useState<string | null>(null);
+
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [suggestedRecipe, setSuggestedRecipe] = useState<Recipe | null>(null);
+  const [suggestionDismissed, setSuggestionDismissed] = useState(false);
+
+  const [timeCtx, setTimeCtx] = useState(() => getTimeContext());
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+
+  useFocusEffect(
+    useCallback(() => {
+      setTimeCtx(getTimeContext());
+    }, [])
+  );
 
   useEffect(() => {
-    loadData();
-  }, []);
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 380,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
 
-  const handleRefresh = () => {
-    setRefreshing(true);
-    loadData();
-  };
-
-  // Filtered recipes
-  const filteredRecipes = useMemo(() => {
-    return recipes.filter((r) => {
-      let matchBudget = true;
-      if (selectedBudget === 'Under ₱150') matchBudget = r.budgetTier === '₱';
-      else if (selectedBudget === '₱150 - ₱300') matchBudget = r.budgetTier === '₱₱';
-      else if (selectedBudget === '₱300+') matchBudget = r.budgetTier === '₱₱₱';
-
-      let matchTime = true;
-      if (selectedTime === 'Under 20 mins') {
-        matchTime = r.totalTimeMins <= 20 || r.timeBucket === '15 mins';
-      } else if (selectedTime === '25-35 mins') {
-        matchTime =
-          (r.totalTimeMins > 20 && r.totalTimeMins <= 35) ||
-          r.timeBucket === '30 mins';
-      } else if (selectedTime === '45+ mins') {
-        matchTime = r.totalTimeMins > 35 || r.timeBucket === '45+ mins';
-      }
-
-      let matchSkill = true;
-      if (selectedSkill === 'Beginner') {
-        matchSkill = r.skillLevel === 'Beginner' || r.skillLevel === 'Zero Experience';
-      } else if (selectedSkill === 'Confident') {
-        matchSkill = r.skillLevel === 'Confident';
-      }
-
-      return matchBudget && matchTime && matchSkill;
-    });
-  }, [recipes, selectedBudget, selectedTime, selectedSkill]);
-
-  const handleDecideForMe = () => {
-    if (Platform.OS !== 'web') {
+    async function init() {
       try {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        const [savedName, allRecipes] = await Promise.all([
+          getUserName(),
+          getAllRecipes(),
+        ]);
+        setRecipes(allRecipes);
+
+        if (savedName && savedName.trim().length > 0) {
+          setUserName(savedName.trim());
+        }
+
+        // Load or pick a single time-suitable suggestion per date+period (do not re-suggest every time)
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+        const ctx = getTimeContext(now);
+
+        let picked: Recipe | null = null;
+        try {
+          const cachedRaw = await AsyncStorage.getItem(DAILY_SUGGESTION_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (cached.date === todayStr && cached.period === ctx.period) {
+              if (cached.dismissed) {
+                setSuggestionDismissed(true);
+              }
+              picked = allRecipes.find((r) => r.id === cached.recipeId) || null;
+            }
+          }
+        } catch {
+          // ignore cache read error
+        }
+
+        if (!picked && allRecipes.length > 0) {
+          const poolIds =
+            ctx.period === 'morning'
+              ? MORNING_DISH_IDS
+              : ctx.period === 'afternoon'
+              ? AFTERNOON_DISH_IDS
+              : EVENING_DISH_IDS;
+          const pool = allRecipes.filter((r) => poolIds.includes(r.id));
+          const candidates = pool.length > 0 ? pool : allRecipes;
+          picked = candidates[Math.floor(Math.random() * candidates.length)];
+
+          try {
+            await AsyncStorage.setItem(
+              DAILY_SUGGESTION_KEY,
+              JSON.stringify({
+                date: todayStr,
+                period: ctx.period,
+                recipeId: picked.id,
+                dismissed: false,
+              })
+            );
+          } catch {
+            // ignore
+          }
+        }
+
+        setSuggestedRecipe(picked);
       } catch (e) {
-        // ignore
+        console.warn('Error loading dashboard:', e);
       }
     }
 
-    const pool = filteredRecipes.length > 0 ? filteredRecipes : recipes;
-    if (pool.length === 0) return;
+    init();
+  }, []);
 
-    const randomIndex = Math.floor(Math.random() * pool.length);
-    setChosenRecipe(pool[randomIndex]);
-    setDecideModalVisible(true);
-  };
-
-  const handleReroll = () => {
-    const pool = filteredRecipes.length > 0 ? filteredRecipes : recipes;
-    if (pool.length <= 1) return;
-
-    let nextPick: Recipe;
-    do {
-      const randomIndex = Math.floor(Math.random() * pool.length);
-      nextPick = pool[randomIndex];
-    } while (nextPick.id === chosenRecipe?.id);
-
-    setChosenRecipe(nextPick);
-  };
-
-  const handleStartCooking = (recipe: Recipe) => {
-    setDecideModalVisible(false);
-    router.push(`/recipe/${recipe.id}`);
+  const handleDismissSuggestion = async () => {
+    setSuggestionDismissed(true);
+    try {
+      const cachedRaw = await AsyncStorage.getItem(DAILY_SUGGESTION_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        cached.dismissed = true;
+        await AsyncStorage.setItem(DAILY_SUGGESTION_KEY, JSON.stringify(cached));
+      }
+    } catch {
+      // ignore
+    }
   };
 
   return (
@@ -190,24 +209,9 @@ export default function DecideScreen() {
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={Colors.primary}
-          />
-        }
       >
-        {/* Header with Logo & About button */}
-        <Animated.View
-          style={[
-            styles.header,
-            {
-              opacity: headerFade,
-              transform: [{ translateY: headerTranslateY }],
-            },
-          ]}
-        >
+        {/* Header with Logo, Time Greeting + Name, and About Button */}
+        <Animated.View style={[styles.header, { opacity: fadeAnim }]}>
           <View style={styles.logoRow}>
             <Image
               source={require('../../assets/images/logo.png')}
@@ -215,8 +219,13 @@ export default function DecideScreen() {
               resizeMode="contain"
             />
             <View style={styles.greetingTextBlock}>
-              <Text style={styles.greetingTitle}>Magandang araw!</Text>
-              <Text style={styles.greetingSubtitle}>Not sure what to cook today?</Text>
+              <Text style={styles.greetingTitle} numberOfLines={2}>
+                {timeCtx.greetingPrefix}
+                {userName ? `, ${userName}!` : '!'}
+              </Text>
+              <Text style={styles.greetingSubtitle}>
+                Welcome to your UlamMate Kusina
+              </Text>
             </View>
           </View>
 
@@ -226,173 +235,132 @@ export default function DecideScreen() {
             style={styles.aboutBtn}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="information-circle-outline" size={24} color={Colors.textSecondary} />
+            <Ionicons
+              name="information-circle-outline"
+              size={24}
+              color={Colors.textSecondary}
+            />
           </TouchableOpacity>
         </Animated.View>
 
-        {/* Zero-Stress Picker Card matching Screenshot 1 */}
-        <Animated.View
-          style={[
-            styles.heroSection,
-            {
-              opacity: heroFade,
-              transform: [{ scale: heroScale }],
-            },
-          ]}
-        >
-          <View style={[styles.heroCard, Shadows.hero]}>
-            {/* Top row */}
-            <View style={styles.heroTopRow}>
-              <Animated.View
-                style={[
-                  styles.pickerPill,
-                  { transform: [{ scale: pulseAnim }] },
-                ]}
+        {/* Time-Based Dish Suggestion (cached per time-of-day) */}
+        {!suggestionDismissed && suggestedRecipe && (
+          <View style={[styles.suggestionCard, Shadows.hero]}>
+            <View style={styles.suggestionTopRow}>
+              <View style={styles.periodPill}>
+                <Ionicons name={timeCtx.icon} size={13} color={Colors.white} />
+                <Text style={styles.periodPillText}>{timeCtx.periodLabel}</Text>
+              </View>
+              <TouchableOpacity
+                onPress={handleDismissSuggestion}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="sparkles" size={13} color={Colors.white} />
-                <Text style={styles.pickerPillText}>ZERO-STRESS PICKER</Text>
-              </Animated.View>
-              <Text style={styles.dishesMatchText}>
-                {filteredRecipes.length} dishes match
-              </Text>
+                <Ionicons name="close" size={18} color="rgba(255,255,255,0.8)" />
+              </TouchableOpacity>
             </View>
 
-            {/* Title & Body */}
-            <Text style={styles.heroTitle}>Can't decide what ulam to make?</Text>
-            <Text style={styles.heroBody}>
-              Tap below and we'll pick an approachable dish based on your filters.
+            <View style={styles.suggestionBodyRow}>
+              <View style={styles.suggestionIconFallback}>
+                <Ionicons
+                  name={(suggestedRecipe.iconName as any) || 'restaurant'}
+                  size={28}
+                  color={Colors.primary}
+                />
+              </View>
+              <View style={styles.suggestionTextCol}>
+                <Text style={styles.suggestionTitle} numberOfLines={2}>
+                  {suggestedRecipe.title}
+                </Text>
+                <Text style={styles.suggestionSubtitle} numberOfLines={2}>
+                  {suggestedRecipe.subtitle}
+                </Text>
+                <Text style={styles.suggestionMeta}>
+                  ~₱{suggestedRecipe.estimatedCostPhp} · {suggestedRecipe.totalTimeMins} mins · {suggestedRecipe.skillLevel}
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => router.push(`/recipe/${suggestedRecipe.id}`)}
+              style={styles.cookThisBtn}
+            >
+              <Ionicons name="restaurant-outline" size={16} color={Colors.primary} />
+              <Text style={styles.cookThisBtnText}>View Recipe</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Quick Dashboard Shortcuts */}
+        <Text style={styles.sectionLabel}>Explore Your Kusina</Text>
+        <View style={styles.grid}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/(tabs)/decide')}
+            style={[styles.dashCard, Shadows.card, isNarrow && { width: '100%' }]}
+          >
+            <View style={[styles.dashIconBox, { backgroundColor: Colors.primaryLight }]}>
+              <Ionicons name="sparkles" size={22} color={Colors.primary} />
+            </View>
+            <Text style={styles.dashCardTitle}>Decide My Ulam</Text>
+            <Text style={styles.dashCardDesc}>
+              Filter {recipes.length} dishes or spin the Zero-Stress Picker.
             </Text>
+          </TouchableOpacity>
 
-            {/* White CTA Button with spring bounce */}
-            <Animated.View style={{ transform: [{ scale: btnScale }] }}>
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={handleDecideForMe}
-                onPressIn={() => {
-                  Animated.spring(btnScale, {
-                    toValue: 0.95,
-                    friction: 5,
-                    useNativeDriver: Platform.OS !== 'web',
-                  }).start();
-                }}
-                onPressOut={() => {
-                  Animated.spring(btnScale, {
-                    toValue: 1,
-                    friction: 4,
-                    useNativeDriver: Platform.OS !== 'web',
-                  }).start();
-                }}
-                style={styles.pickButton}
-              >
-                <Ionicons name="reload" size={16} color={Colors.primary} />
-                <Text style={styles.pickButtonText}>Pick My Ulam</Text>
-              </TouchableOpacity>
-            </Animated.View>
-          </View>
-        </Animated.View>
-
-        {/* Quick Filters matching Screenshot 1 */}
-        <View style={styles.filtersContainer}>
-          <View style={styles.filterSectionHeader}>
-            <Ionicons name="options-outline" size={15} color={Colors.textCharcoal} />
-            <Text style={styles.filterSectionTitle}>Quick Filters</Text>
-          </View>
-
-          {/* Budget row */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterPillScroll}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/(tabs)/pantry')}
+            style={[styles.dashCard, Shadows.card, isNarrow && { width: '100%' }]}
           >
-            {['Any Budget', 'Under ₱150', '₱150 - ₱300', '₱300+'].map((opt) => {
-              const active = selectedBudget === opt;
-              return (
-                <TouchableOpacity
-                  key={opt}
-                  onPress={() => setSelectedBudget(opt)}
-                  style={[styles.pill, active && styles.budgetPillActive]}
-                >
-                  <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                    {opt}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+            <View style={[styles.dashIconBox, { backgroundColor: Colors.accentGreenLight }]}>
+              <Ionicons name="basket" size={22} color={Colors.accentGreenDark} />
+            </View>
+            <Text style={styles.dashCardTitle}>Pantry Match</Text>
+            <Text style={styles.dashCardDesc}>
+              Tap ingredients at home and see what you can cook now.
+            </Text>
+          </TouchableOpacity>
 
-          {/* Time row */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterPillScroll}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/(tabs)/basics')}
+            style={[styles.dashCard, Shadows.card, isNarrow && { width: '100%' }]}
           >
-            {['Any Time', 'Under 20 mins', '25-35 mins', '45+ mins'].map((opt) => {
-              const active = selectedTime === opt;
-              return (
-                <TouchableOpacity
-                  key={opt}
-                  onPress={() => setSelectedTime(opt)}
-                  style={[styles.pill, active && styles.timePillActive]}
-                >
-                  <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                    {opt}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+            <View style={[styles.dashIconBox, { backgroundColor: '#FEF3C7' }]}>
+              <Ionicons name="book" size={22} color="#D97706" />
+            </View>
+            <Text style={styles.dashCardTitle}>Kitchen Skills</Text>
+            <Text style={styles.dashCardDesc}>
+              Learn rice, gisa, and heat control step by step.
+            </Text>
+          </TouchableOpacity>
 
-          {/* Skill row */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterPillScroll}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/(tabs)/saved')}
+            style={[styles.dashCard, Shadows.card, isNarrow && { width: '100%' }]}
           >
-            {['Any Skill', 'Beginner', 'Confident'].map((opt) => {
-              const active = selectedSkill === opt;
-              return (
-                <TouchableOpacity
-                  key={opt}
-                  onPress={() => setSelectedSkill(opt)}
-                  style={[styles.pill, active && styles.skillPillActive]}
-                >
-                  <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                    {opt}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+            <View style={[styles.dashIconBox, { backgroundColor: '#E0E7FF' }]}>
+              <Ionicons name="bookmark" size={22} color="#4338CA" />
+            </View>
+            <Text style={styles.dashCardTitle}>
+              Favorites ({bookmarks.length})
+            </Text>
+            <Text style={styles.dashCardDesc}>
+              Your saved go-to ulam & recent cooking history.
+            </Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Section Title: Everyday Ulam Ideas (N) */}
-        <View style={styles.listHeaderRow}>
-          <Text style={styles.listHeaderTitle}>
-            Everyday Ulam Ideas ({filteredRecipes.length})
+        {/* Estimated price reminder */}
+        <View style={styles.marketNote}>
+          <Ionicons name="information-circle-outline" size={14} color={Colors.textSecondary} />
+          <Text style={styles.marketNoteText}>
+            Note: Dish prices are estimates only and may change depending on current market prices.
           </Text>
         </View>
-
-        {/* Recipe Cards List */}
-        {filteredRecipes.map((recipe, index) => (
-          <RecipeCard
-            key={recipe.id}
-            recipe={recipe}
-            index={index}
-            isBookmarked={bookmarks.includes(recipe.id)}
-            onPress={() => router.push(`/recipe/${recipe.id}`)}
-            onToggleBookmark={() => handleToggleBookmark(recipe.id)}
-          />
-        ))}
       </ScrollView>
-
-      {/* Decide Modal */}
-      <DecideModal
-        visible={decideModalVisible}
-        recipe={chosenRecipe}
-        onClose={() => setDecideModalVisible(false)}
-        onReroll={handleReroll}
-        onStartCooking={handleStartCooking}
-      />
     </SafeAreaView>
   );
 }
@@ -414,7 +382,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 12,
+    paddingBottom: 14,
   },
   logoRow: {
     flex: 1,
@@ -422,6 +390,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginRight: 8,
+  },
+  logoImage: {
+    width: 52,
+    height: 52,
+    backgroundColor: 'transparent',
+  },
+  greetingTextBlock: {
+    flex: 1,
+  },
+  greetingTitle: {
+    fontSize: 21,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
+    letterSpacing: -0.3,
+  },
+  greetingSubtitle: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    marginTop: 2,
   },
   aboutBtn: {
     width: 38,
@@ -433,146 +420,144 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.borderWarm,
   },
-  logoImage: {
-    width: 52,
-    height: 52,
-    backgroundColor: 'transparent',
-  },
-  greetingTextBlock: {
-    flex: 1,
-  },
-  greetingTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Colors.textCharcoal,
-    letterSpacing: -0.3,
-  },
-  greetingSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  heroSection: {
-    paddingHorizontal: 18,
-    marginBottom: 16,
-  },
-  heroCard: {
+  suggestionCard: {
+    marginHorizontal: 18,
+    marginBottom: 20,
     backgroundColor: Colors.primary,
     borderRadius: 20,
-    padding: 18,
-    gap: 10,
+    padding: 16,
+    gap: 12,
   },
-  heroTopRow: {
+  suggestionTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
   },
-  pickerPill: {
+  periodPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: 'rgba(255,255,255,0.22)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
   },
-  pickerPillText: {
+  periodPillText: {
     fontSize: 10,
     fontWeight: '800',
     color: Colors.white,
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
-  dishesMatchText: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontWeight: '500',
+  suggestionBodyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  heroTitle: {
-    fontSize: 18,
+  suggestionDishImage: {
+    width: 72,
+    height: 72,
+    borderRadius: 14,
+    backgroundColor: Colors.white,
+  },
+  suggestionIconFallback: {
+    width: 72,
+    height: 72,
+    borderRadius: 14,
+    backgroundColor: Colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestionTextCol: {
+    flex: 1,
+    gap: 3,
+  },
+  suggestionTitle: {
+    fontSize: 17,
     fontWeight: '800',
     color: Colors.white,
-    marginTop: 2,
-    lineHeight: 24,
   },
-  heroBody: {
+  suggestionSubtitle: {
     fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.88)',
-    lineHeight: 17,
+    color: 'rgba(255,255,255,0.88)',
+    lineHeight: 16,
   },
-  pickButton: {
+  suggestionMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.95)',
+    marginTop: 2,
+  },
+  cookThisBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
     backgroundColor: Colors.white,
-    borderRadius: 14,
-    paddingVertical: 12,
-    marginTop: 4,
+    borderRadius: 12,
+    paddingVertical: 10,
   },
-  pickButtonText: {
-    fontSize: 14,
+  cookThisBtnText: {
+    fontSize: 13,
     fontWeight: '800',
     color: Colors.primary,
   },
-  filtersContainer: {
-    gap: 8,
-    marginBottom: 16,
-  },
-  filterSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 20,
-    marginBottom: 2,
-  },
-  filterSectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textCharcoal,
-  },
-  filterPillScroll: {
-    paddingHorizontal: 18,
-    gap: 6,
-  },
-  pill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: Colors.pillInactiveBg,
-    borderWidth: 1,
-    borderColor: Colors.pillInactiveBorder,
-  },
-  budgetPillActive: {
-    backgroundColor: Colors.pillBudget,
-    borderColor: Colors.pillBudget,
-  },
-  timePillActive: {
-    backgroundColor: Colors.pillTime,
-    borderColor: Colors.pillTime,
-  },
-  skillPillActive: {
-    backgroundColor: Colors.pillSkill,
-    borderColor: Colors.pillSkill,
-  },
-  pillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textCharcoal,
-  },
-  pillTextActive: {
-    color: Colors.white,
-    fontWeight: '700',
-  },
-  listHeaderRow: {
-    paddingHorizontal: 20,
-    marginBottom: 10,
-    marginTop: 6,
-  },
-  listHeaderTitle: {
+  sectionLabel: {
     fontSize: 15,
     fontWeight: '800',
     color: Colors.textCharcoal,
+    paddingHorizontal: 20,
+    marginBottom: 10,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 18,
+    gap: 10,
+  },
+  dashCard: {
+    width: '48%',
+    flexGrow: 1,
+    backgroundColor: Colors.surface,
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    gap: 8,
+  },
+  dashIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dashCardTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
+  },
+  dashCardDesc: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 16,
+  },
+  marketNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginHorizontal: 18,
+    marginTop: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    backgroundColor: Colors.surfaceSoft,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+  },
+  marketNoteText: {
+    flex: 1,
+    fontSize: 11,
+    color: Colors.textSecondary,
+    lineHeight: 15,
   },
 });

@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RecipeTroubleshooting } from '../types';
@@ -24,6 +25,11 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
   recipeTitle,
   onClose,
 }) => {
+  const { width, height } = useWindowDimensions();
+  const isCompact = width < 360;
+  const sheetMaxHeight = Math.round(height * 0.85);
+  const scrollMaxHeight = Math.max(220, Math.round(height * 0.52));
+
   return (
     <Modal
       visible={visible}
@@ -32,16 +38,27 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={[styles.bottomSheet, Shadows.popover]}>
+        <View
+          style={[
+            styles.bottomSheet,
+            Shadows.popover,
+            {
+              maxHeight: sheetMaxHeight,
+              paddingHorizontal: isCompact ? 14 : 20,
+            },
+          ]}
+        >
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.iconCircle}>
                 <Ionicons name="medkit" size={20} color={Colors.white} />
               </View>
-              <View>
-                <Text style={styles.title}>Uh-Oh, Fix My Dish!</Text>
-                <Text style={styles.subtitle} numberOfLines={1}>
+              <View style={styles.headerTextCol}>
+                <Text style={[styles.title, isCompact && { fontSize: 16 }]}>
+                  Uh-Oh, Fix My Dish!
+                </Text>
+                <Text style={styles.subtitle}>
                   Instant emergency rescues for {recipeTitle}
                 </Text>
               </View>
@@ -53,7 +70,7 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
 
           {/* Fixes List */}
           <ScrollView
-            style={styles.scrollView}
+            style={[styles.scrollView, { maxHeight: scrollMaxHeight }]}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
@@ -113,9 +130,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingTop: 20,
-    paddingHorizontal: 20,
-    paddingBottom: 32,
-    maxHeight: '80%',
+    paddingBottom: 28,
     borderTopWidth: 1,
     borderTopColor: Colors.borderWarm,
     width: '100%',
@@ -124,18 +139,24 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: 14,
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderWarm,
+    gap: 8,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     flex: 1,
+    minWidth: 0,
+  },
+  headerTextCol: {
+    flex: 1,
+    minWidth: 0,
   },
   iconCircle: {
     width: 40,
@@ -144,6 +165,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#DC2626',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   title: {
     fontSize: 18,
@@ -154,12 +176,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
     marginTop: 2,
+    lineHeight: 16,
+    flexShrink: 1,
   },
   closeBtn: {
     padding: 4,
+    flexShrink: 0,
   },
   scrollView: {
-    maxHeight: 380,
+    flexGrow: 0,
   },
   scrollContent: {
     gap: 12,
@@ -175,7 +200,7 @@ const styles = StyleSheet.create({
   },
   issueHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
   },
   issueTitle: {
@@ -183,6 +208,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.textCharcoal,
     flex: 1,
+    flexShrink: 1,
+    lineHeight: 20,
   },
   fixBox: {
     flexDirection: 'row',
@@ -196,9 +223,10 @@ const styles = StyleSheet.create({
   },
   fixText: {
     flex: 1,
+    flexShrink: 1,
     fontSize: 13,
     color: Colors.accentGreenDark,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   goldenRuleBox: {
     flexDirection: 'row',
@@ -213,16 +241,17 @@ const styles = StyleSheet.create({
   },
   goldenRuleText: {
     flex: 1,
+    flexShrink: 1,
     fontSize: 12,
     color: Colors.textCharcoal,
-    lineHeight: 17,
+    lineHeight: 18,
   },
   closeSheetBtn: {
     backgroundColor: Colors.primary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
-    marginTop: 14,
+    marginTop: 12,
   },
   closeSheetBtnText: {
     fontSize: 15,

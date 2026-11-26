@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Recipe, PantryCategory, CookingLogEntry, BasicsGuide } from '../types';
+import { Recipe, PantryCategory, PantryItem, CookingLogEntry, BasicsGuide } from '../types';
 
 // Bundled offline datasets
 // @ts-ignore - json imports are supported
@@ -13,6 +13,8 @@ const STORAGE_KEYS = {
   BOOKMARKS: 'ulammate_bookmarks_v1',
   COOKING_HISTORY: 'ulammate_cooking_history_v1',
   PANTRY_ITEMS: 'ulammate_pantry_items_v1',
+  CUSTOM_PANTRY_ITEMS: 'ulammate_custom_pantry_v1',
+  USER_NAME: 'ulammate_user_name_v1',
   SCHEMA_VERSION: 'ulammate_schema_v1',
 };
 
@@ -95,7 +97,7 @@ export async function initDatabase(): Promise<void> {
         ['schema_version']
       ) as { value: string } | null;
 
-      if (!versionRow || versionRow.value !== '2.0') {
+      if (!versionRow || versionRow.value !== '2.1') {
         const recipes: Recipe[] = recipesData.recipes as unknown as Recipe[];
         const insertStmt = sqliteDb.prepareSync(`
           INSERT OR REPLACE INTO recipes (
@@ -129,7 +131,7 @@ export async function initDatabase(): Promise<void> {
 
         sqliteDb.runSync(
           'INSERT OR REPLACE INTO system_meta (key, value) VALUES (?, ?)',
-          ['schema_version', '2.0']
+          ['schema_version', '2.1']
         );
       }
     } catch (err) {
@@ -354,6 +356,85 @@ export async function recordCookingLog(
   const existing = await getCookingHistory();
   const updated = [entry, ...existing.slice(0, 49)];
   await AsyncStorage.setItem(STORAGE_KEYS.COOKING_HISTORY, JSON.stringify(updated));
+}
+
+export async function clearCookingHistory(): Promise<void> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      sqliteDb.runSync('DELETE FROM cooking_history');
+    } catch (e) {
+      console.warn('SQLite clear cooking history error:', e);
+    }
+  }
+
+  await AsyncStorage.setItem(STORAGE_KEYS.COOKING_HISTORY, JSON.stringify([]));
+}
+
+/**
+ * User Profile (Name Onboarding)
+ */
+export async function getUserName(): Promise<string | null> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      const row = sqliteDb.getFirstSync(
+        'SELECT value FROM system_meta WHERE key = ?',
+        ['user_name']
+      ) as { value: string } | null;
+      if (row && row.value) {
+        return row.value;
+      }
+    } catch (e) {
+      console.warn('SQLite get user name error:', e);
+    }
+  }
+
+  try {
+    const val = await AsyncStorage.getItem(STORAGE_KEYS.USER_NAME);
+    return val || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveUserName(name: string): Promise<void> {
+  await initDatabase();
+  const trimmed = name.trim();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      sqliteDb.runSync(
+        'INSERT OR REPLACE INTO system_meta (key, value) VALUES (?, ?)',
+        ['user_name', trimmed]
+      );
+    } catch (e) {
+      console.warn('SQLite save user name error:', e);
+    }
+  }
+
+  await AsyncStorage.setItem(STORAGE_KEYS.USER_NAME, trimmed);
+}
+
+/**
+ * Custom Pantry Items (User-added ingredients)
+ */
+export async function getCustomPantryItems(): Promise<PantryItem[]> {
+  await initDatabase();
+
+  try {
+    const json = await AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_PANTRY_ITEMS);
+    return json ? JSON.parse(json) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCustomPantryItems(items: PantryItem[]): Promise<void> {
+  await initDatabase();
+  await AsyncStorage.setItem(STORAGE_KEYS.CUSTOM_PANTRY_ITEMS, JSON.stringify(items));
 }
 
 /**

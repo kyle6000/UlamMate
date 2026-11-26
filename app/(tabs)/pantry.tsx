@@ -8,29 +8,115 @@ import {
   StyleSheet,
   Platform,
   Animated,
+  Modal,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Recipe, PantryCategory } from '../../src/types';
+import { Recipe, PantryCategory, PantryItem, RecipeIngredient } from '../../src/types';
 import {
   getAllRecipes,
   getPantryCatalog,
   getUserPantryItemIds,
   saveUserPantryItemIds,
+  getCustomPantryItems,
+  saveCustomPantryItems,
   DEFAULT_PANTRY_STAPLES,
 } from '../../src/db';
 import { RecipeCard } from '../../src/components/RecipeCard';
 import { Colors, Shadows } from '../../src/constants/theme';
 
+type CustomCategory = 'Proteins' | 'Vegetables' | 'Aromatics & Staples';
+
+const CUSTOM_SYNONYMS: Record<string, string[]> = {
+  egg: ['itlog', 'egg', 'eggs'],
+  chicken: ['manok', 'chicken'],
+  pork: ['baboy', 'pork', 'liempo', 'kasim'],
+  ground_pork: ['giniling', 'ground pork'],
+  fish: ['isda', 'fish', 'bangus', 'tilapia', 'galunggong', 'milkfish', 'tuna'],
+  squid: ['pusit', 'squid', 'calamari'],
+  canned_sardines: ['sardinas', 'sardines'],
+  canned_tuna: ['tuna', 'canned tuna'],
+  corned_beef: ['corned beef'],
+  tofu: ['tokwa', 'tofu'],
+  mung_beans: ['munggo', 'monggo', 'mung beans'],
+  eggplant: ['talong', 'eggplant'],
+  tomato: ['kamatis', 'tomato', 'tomatoes'],
+  kangkong: ['kangkong', 'water spinach'],
+  sayote: ['sayote', 'chayote'],
+  potato: ['patatas', 'potato', 'potatoes'],
+  carrot: ['karot', 'carrot', 'carrots'],
+  cabbage: ['repolyo', 'cabbage'],
+  string_beans: ['sitaw', 'string beans'],
+  radish: ['labanos', 'radish'],
+  pechay: ['pechay', 'bok choy', 'petsay'],
+  taro_leaves: ['gabi', 'dahon ng gabi', 'taro leaves'],
+  garlic: ['bawang', 'garlic'],
+  onion: ['sibuyas', 'onion', 'onions'],
+  ginger: ['luya', 'ginger'],
+  calamansi: ['calamansi', 'kalamansi', 'lemon', 'lime'],
+  chili: ['sili', 'chili', 'siling labuyo', 'siling haba'],
+  soy_sauce: ['toyo', 'soy sauce'],
+  vinegar: ['suka', 'vinegar'],
+  fish_sauce: ['patis', 'fish sauce'],
+  oyster_sauce: ['oyster sauce'],
+  sinigang_mix: ['sinigang mix', 'sampaloc', 'tamarind'],
+  mayonnaise: ['mayonnaise', 'mayo'],
+  cooking_oil: ['mantika', 'oil', 'cooking oil'],
+  salt: ['asin', 'salt'],
+  black_pepper: ['paminta', 'pepper', 'black pepper'],
+  sugar: ['asukal', 'sugar'],
+  bay_leaves: ['laurel', 'bay leaf', 'bay leaves'],
+  coconut_milk: ['gata', 'coconut milk', 'coconut cream'],
+  rice: ['bigas', 'kanin', 'rice', 'malagkit'],
+};
+
+function doesCustomItemMatchIngredient(
+  customItem: PantryItem,
+  ing: RecipeIngredient
+): boolean {
+  const query = customItem.name.trim().toLowerCase();
+  if (!query) return false;
+
+  const ingId = ing.id.toLowerCase();
+  const ingName = ing.name.toLowerCase();
+
+  // Direct substring match against ingredient name or id
+  if (ingName.includes(query) || query.includes(ingId.replace(/_/g, ' '))) {
+    return true;
+  }
+
+  // Synonym mapping match
+  const aliases = CUSTOM_SYNONYMS[ing.id];
+  if (aliases && aliases.some((a) => query.includes(a) || a.includes(query))) {
+    return true;
+  }
+
+  // Match against ingredient substitutes
+  if (ing.substitutes.some((sub) => sub.toLowerCase().includes(query))) {
+    return true;
+  }
+
+  return false;
+}
+
 interface PantryChipProps {
   name: string;
   isSelected: boolean;
+  isCustom?: boolean;
   onPress: () => void;
+  onDelete?: () => void;
 }
 
-const PantryChip: React.FC<PantryChipProps> = ({ name, isSelected, onPress }) => {
+const PantryChip: React.FC<PantryChipProps> = ({
+  name,
+  isSelected,
+  isCustom,
+  onPress,
+  onDelete,
+}) => {
   const [scaleAnim] = useState(() => new Animated.Value(1));
 
   const handlePress = () => {
@@ -62,12 +148,25 @@ const PantryChip: React.FC<PantryChipProps> = ({ name, isSelected, onPress }) =>
             name="checkmark"
             size={13}
             color={Colors.white}
-            style={{ marginRight: 2 }}
+            style={{ marginRight: 3 }}
           />
         )}
         <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
           {name}
         </Text>
+        {isCustom && onDelete && (
+          <TouchableOpacity
+            onPress={onDelete}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+            style={{ marginLeft: 5 }}
+          >
+            <Ionicons
+              name="close-circle"
+              size={14}
+              color={isSelected ? 'rgba(255,255,255,0.85)' : Colors.textMuted}
+            />
+          </TouchableOpacity>
+        )}
       </TouchableOpacity>
     </Animated.View>
   );
@@ -78,17 +177,26 @@ export default function PantryMatchScreen() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [catalog, setCatalog] = useState<PantryCategory[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [customItems, setCustomItems] = useState<PantryItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Add Item Modal state
+  const [addModalVisible, setAddModalVisible] = useState(false);
+  const [newItemName, setNewItemName] = useState('');
+  const [newItemCategory, setNewItemCategory] =
+    useState<CustomCategory>('Proteins');
 
   useEffect(() => {
     async function load() {
-      const [allRecipes, savedPantry] = await Promise.all([
+      const [allRecipes, savedPantry, savedCustom] = await Promise.all([
         getAllRecipes(),
         getUserPantryItemIds(),
+        getCustomPantryItems(),
       ]);
       setRecipes(allRecipes);
       setCatalog(getPantryCatalog());
       setSelectedIds(savedPantry);
+      setCustomItems(savedCustom);
     }
     load();
   }, []);
@@ -107,6 +215,54 @@ export default function PantryMatchScreen() {
 
     setSelectedIds(updated);
     await saveUserPantryItemIds(updated);
+  };
+
+  const handleAddCustomItem = async () => {
+    const trimmed = newItemName.trim();
+    if (!trimmed) return;
+
+    if (Platform.OS !== 'web') {
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch {
+        // ignore
+      }
+    }
+
+    const newItem: PantryItem = {
+      id: `custom_${Date.now()}_${trimmed.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+      name: trimmed,
+      icon: 'add-circle-outline',
+      unit: 'pcs',
+      defaultAmount: '1',
+      category: newItemCategory,
+      isCustom: true,
+    };
+
+    const nextCustom = [...customItems, newItem];
+    const nextSelected = [...selectedIds, newItem.id];
+
+    setCustomItems(nextCustom);
+    setSelectedIds(nextSelected);
+    setNewItemName('');
+    setAddModalVisible(false);
+
+    await Promise.all([
+      saveCustomPantryItems(nextCustom),
+      saveUserPantryItemIds(nextSelected),
+    ]);
+  };
+
+  const handleDeleteCustomItem = async (itemId: string) => {
+    const nextCustom = customItems.filter((i) => i.id !== itemId);
+    const nextSelected = selectedIds.filter((id) => id !== itemId);
+    setCustomItems(nextCustom);
+    setSelectedIds(nextSelected);
+
+    await Promise.all([
+      saveCustomPantryItems(nextCustom),
+      saveUserPantryItemIds(nextSelected),
+    ]);
   };
 
   const handleSelectStaples = async () => {
@@ -134,17 +290,26 @@ export default function PantryMatchScreen() {
     await saveUserPantryItemIds([]);
   };
 
-  // Group pantry items into 3 clean sections matching Screenshot 2:
-  // 1. PROTEINS, 2. VEGETABLES, 3. AROMATICS & STAPLES
   const groupedSections = useMemo(() => {
-    const proteins = catalog.find((c) => c.category === 'Proteins')?.items || [];
-    const vegetables = catalog.find((c) => c.category === 'Vegetables')?.items || [];
+    const proteins = [
+      ...(catalog.find((c) => c.category === 'Proteins')?.items || []),
+      ...customItems.filter((c) => c.category === 'Proteins'),
+    ];
+    const vegetables = [
+      ...(catalog.find((c) => c.category === 'Vegetables')?.items || []),
+      ...customItems.filter((c) => c.category === 'Vegetables'),
+    ];
     const aromatics = catalog.find((c) => c.category === 'Aromatics')?.items || [];
-    const staples = catalog.find((c) => c.category === 'Condiments & Staples')?.items || [];
+    const staples =
+      catalog.find((c) => c.category === 'Condiments & Staples')?.items || [];
 
-    const aromaticsAndStaples = [...aromatics, ...staples];
+    const aromaticsAndStaples = [
+      ...aromatics,
+      ...staples,
+      ...customItems.filter((c) => c.category === 'Aromatics & Staples'),
+    ];
 
-    const filterList = (items: typeof proteins) => {
+    const filterList = (items: PantryItem[]) => {
       if (!searchQuery.trim()) return items;
       const q = searchQuery.toLowerCase();
       return items.filter(
@@ -153,13 +318,16 @@ export default function PantryMatchScreen() {
     };
 
     return [
-      { title: 'PROTEINS', items: filterList(proteins) },
-      { title: 'VEGETABLES', items: filterList(vegetables) },
-      { title: 'AROMATICS & STAPLES', items: filterList(aromaticsAndStaples) },
+      { title: 'PROTEINS', categoryKey: 'Proteins' as CustomCategory, items: filterList(proteins) },
+      { title: 'VEGETABLES', categoryKey: 'Vegetables' as CustomCategory, items: filterList(vegetables) },
+      {
+        title: 'AROMATICS & STAPLES',
+        categoryKey: 'Aromatics & Staples' as CustomCategory,
+        items: filterList(aromaticsAndStaples),
+      },
     ];
-  }, [catalog, searchQuery]);
+  }, [catalog, customItems, searchQuery]);
 
-  // Protein items detection for category-aware matching
   const proteinItemIds = useMemo(() => {
     const proteinCat = catalog.find((c) => c.category === 'Proteins');
     return (proteinCat?.items || []).map((i) => i.id);
@@ -169,29 +337,43 @@ export default function PantryMatchScreen() {
     return selectedIds.filter((id) => proteinItemIds.includes(id));
   }, [selectedIds, proteinItemIds]);
 
-  // Real-time Matching calculation
+  const selectedCustomItems = useMemo(() => {
+    return customItems.filter((c) => selectedIds.includes(c.id));
+  }, [customItems, selectedIds]);
+
+  // Real-time Matching calculation (excludes optional ingredients from missing count, includes custom items)
   const { readyToCook, almostThere, moreIdeas, totalMatches } = useMemo(() => {
     const ready: { recipe: Recipe; matchPercentage: number; missingIngredients: string[] }[] = [];
     const almost: { recipe: Recipe; matchPercentage: number; missingIngredients: string[] }[] = [];
     const more: { recipe: Recipe; matchPercentage: number; missingIngredients: string[] }[] = [];
 
     recipes.forEach((recipe) => {
+      const requiredIngredients = recipe.ingredients.filter((ing) => !ing.isOptional);
       let matched = 0;
       const missing: string[] = [];
 
-      recipe.ingredients.forEach((ing) => {
-        if (selectedIds.includes(ing.id)) {
+      requiredIngredients.forEach((ing) => {
+        const directMatch = selectedIds.includes(ing.id);
+        const customMatch = selectedCustomItems.some((ci) =>
+          doesCustomItemMatchIngredient(ci, ing)
+        );
+        if (directMatch || customMatch) {
           matched++;
         } else {
           missing.push(ing.name);
         }
       });
 
-      const total = recipe.ingredients.length;
+      const total = Math.max(1, requiredIngredients.length);
       const percentage = Math.round((matched / total) * 100);
       const hasSelectedProtein =
-        selectedProteinIds.length > 0 &&
-        recipe.ingredients.some((ing) => selectedProteinIds.includes(ing.id));
+        (selectedProteinIds.length > 0 &&
+          requiredIngredients.some((ing) => selectedProteinIds.includes(ing.id))) ||
+        selectedCustomItems.some(
+          (ci) =>
+            ci.category === 'Proteins' &&
+            requiredIngredients.some((ing) => doesCustomItemMatchIngredient(ci, ing))
+        );
 
       const item = {
         recipe,
@@ -204,7 +386,6 @@ export default function PantryMatchScreen() {
       } else if (missing.length <= 2 && matched > 0) {
         almost.push(item);
       } else if (hasSelectedProtein) {
-        // If user tapped a protein, also show ulam matching that protein
         more.push(item);
       }
     });
@@ -219,7 +400,7 @@ export default function PantryMatchScreen() {
       moreIdeas: more,
       totalMatches: ready.length + almost.length + more.length,
     };
-  }, [recipes, selectedIds, selectedProteinIds]);
+  }, [recipes, selectedIds, selectedProteinIds, selectedCustomItems]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -228,7 +409,7 @@ export default function PantryMatchScreen() {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header matching Screenshot 2 */}
+        {/* Header */}
         <View style={styles.header}>
           <Text style={styles.headerTitle}>What's in My Kitchen?</Text>
           <Text style={styles.headerSubtitle}>
@@ -236,13 +417,13 @@ export default function PantryMatchScreen() {
           </Text>
         </View>
 
-        {/* Search Bar matching Screenshot 2 */}
+        {/* Search Bar & Quick Actions */}
         <View style={styles.searchSection}>
           <View style={styles.searchBar}>
             <Ionicons name="search" size={16} color={Colors.textMuted} />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search egg, sardines, sayote, soy sauce..."
+              placeholder="Search egg, fish, sardines, soy sauce..."
               placeholderTextColor={Colors.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -254,35 +435,58 @@ export default function PantryMatchScreen() {
             ) : null}
           </View>
 
-          {/* Quick Helper buttons */}
           <View style={styles.quickButtonsRow}>
+            <TouchableOpacity
+              onPress={() => setAddModalVisible(true)}
+              style={styles.addItemBtn}
+            >
+              <Ionicons name="add" size={15} color={Colors.white} />
+              <Text style={styles.addItemBtnText}>Add Item</Text>
+            </TouchableOpacity>
+
             <TouchableOpacity
               onPress={handleSelectStaples}
               style={styles.selectStaplesBtn}
             >
-              <Text style={styles.selectStaplesText}>+ Select Common Staples</Text>
+              <Text style={styles.selectStaplesText}>+ Staples</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleClearAll} style={styles.clearBtn}>
               <Text style={styles.clearBtnText}>
-                Clear All ({selectedIds.length})
+                Clear ({selectedIds.length})
               </Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Grouped Chips Sections (Proteins, Vegetables, Aromatics & Staples) */}
+        {/* Grouped Chips Sections */}
         <View style={styles.chipsSection}>
           {groupedSections.map((sec) => (
             <View key={sec.title} style={styles.categoryBlock}>
-              <Text style={styles.categoryTitle}>{sec.title}</Text>
+              <View style={styles.categoryHeaderRow}>
+                <Text style={styles.categoryTitle}>{sec.title}</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setNewItemCategory(sec.categoryKey);
+                    setAddModalVisible(true);
+                  }}
+                >
+                  <Text style={styles.categoryAddLink}>+ Add</Text>
+                </TouchableOpacity>
+              </View>
               <View style={styles.chipsRow}>
                 {sec.items.map((item) => (
                   <PantryChip
                     key={item.id}
                     name={item.name}
                     isSelected={selectedIds.includes(item.id)}
+                    isCustom={item.isCustom}
                     onPress={() => handleToggleItem(item.id)}
+                    onDelete={
+                      item.isCustom
+                        ? () => handleDeleteCustomItem(item.id)
+                        : undefined
+                    }
                   />
                 ))}
               </View>
@@ -298,7 +502,6 @@ export default function PantryMatchScreen() {
 
           {totalMatches > 0 ? (
             <>
-              {/* Ready to Cook (0 Missing Items) */}
               {readyToCook.length > 0 && (
                 <View style={styles.groupContainer}>
                   <View style={styles.groupHeaderRow}>
@@ -308,7 +511,7 @@ export default function PantryMatchScreen() {
                     </Text>
                   </View>
                   <Text style={styles.readyGroupSub}>
-                    You have all ingredients ready in your kitchen!
+                    You have all required ingredients ready in your kitchen!
                   </Text>
                   {readyToCook.map(({ recipe, matchPercentage, missingIngredients }, idx) => (
                     <RecipeCard
@@ -323,7 +526,6 @@ export default function PantryMatchScreen() {
                 </View>
               )}
 
-              {/* Almost There (Missing 1-2 Items) */}
               {almostThere.length > 0 && (
                 <View style={styles.groupContainer}>
                   <View style={styles.groupHeaderRow}>
@@ -345,7 +547,6 @@ export default function PantryMatchScreen() {
                 </View>
               )}
 
-              {/* Other Dishes with Selected Protein */}
               {moreIdeas.length > 0 && (
                 <View style={styles.groupContainer}>
                   <View style={styles.groupHeaderRow}>
@@ -377,6 +578,79 @@ export default function PantryMatchScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* Add Custom Pantry Item Modal */}
+      <Modal
+        visible={addModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAddModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalOverlay}
+        >
+          <View style={[styles.modalCard, Shadows.popover]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Add Kitchen Item</Text>
+              <TouchableOpacity onPress={() => setAddModalVisible(false)}>
+                <Ionicons name="close" size={22} color={Colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalSubtitle}>
+              Add an ingredient you have at home and we'll match it with UlamMate dishes.
+            </Text>
+
+            <TextInput
+              style={styles.modalInput}
+              placeholder="e.g., Tilapia, Malunggay, Gata, Oyster Sauce..."
+              placeholderTextColor={Colors.textMuted}
+              value={newItemName}
+              onChangeText={setNewItemName}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={handleAddCustomItem}
+            />
+
+            <Text style={styles.modalCatLabel}>Category</Text>
+            <View style={styles.catPillsRow}>
+              {(['Proteins', 'Vegetables', 'Aromatics & Staples'] as CustomCategory[]).map(
+                (cat) => {
+                  const active = newItemCategory === cat;
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      onPress={() => setNewItemCategory(cat)}
+                      style={[styles.catPill, active && styles.catPillActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.catPillText,
+                          active && styles.catPillTextActive,
+                        ]}
+                      >
+                        {cat}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                }
+              )}
+            </View>
+
+            <TouchableOpacity
+              onPress={handleAddCustomItem}
+              disabled={!newItemName.trim()}
+              style={[
+                styles.saveItemBtn,
+                !newItemName.trim() && { opacity: 0.45 },
+              ]}
+            >
+              <Ionicons name="add-circle-outline" size={18} color={Colors.white} />
+              <Text style={styles.saveItemBtnText}>Add to Pantry</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -431,10 +705,23 @@ const styles = StyleSheet.create({
   },
   quickButtonsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  addItemBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  addItemBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.white,
   },
   selectStaplesBtn: {
     backgroundColor: Colors.surface,
@@ -470,11 +757,21 @@ const styles = StyleSheet.create({
   categoryBlock: {
     gap: 8,
   },
+  categoryHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   categoryTitle: {
     fontSize: 11,
     fontWeight: '800',
     color: Colors.textCharcoal,
     letterSpacing: 0.6,
+  },
+  categoryAddLink: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   chipsRow: {
     flexDirection: 'row',
@@ -562,5 +859,93 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(25, 20, 15, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: Colors.surface,
+    borderRadius: 22,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 17,
+  },
+  modalInput: {
+    backgroundColor: Colors.surfaceSoft,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: Colors.textCharcoal,
+  },
+  modalCatLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textCharcoal,
+  },
+  catPillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  catPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: Colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+  },
+  catPillActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primaryDark,
+  },
+  catPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textCharcoal,
+  },
+  catPillTextActive: {
+    color: Colors.white,
+    fontWeight: '700',
+  },
+  saveItemBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary,
+    borderRadius: 12,
+    paddingVertical: 12,
+    marginTop: 4,
+  },
+  saveItemBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.white,
   },
 });
