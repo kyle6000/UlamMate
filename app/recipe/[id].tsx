@@ -9,6 +9,7 @@ import {
   Modal,
   BackHandler,
   useWindowDimensions,
+  Image,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,42 +27,11 @@ import { StepTimer } from '../../src/components/StepTimer';
 import { SubstituteModal } from '../../src/components/SubstituteModal';
 import { TroubleshootModal } from '../../src/components/TroubleshootModal';
 import { Colors, Shadows } from '../../src/constants/theme';
-
-interface ActiveSwap {
-  ingredientId: string;
-  originalName: string;
-  substituteName: string;
-}
-
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function applyIngredientSwapsToText(
-  text: string,
-  swaps: Record<string, ActiveSwap>
-): string {
-  const swapList = Object.values(swaps);
-  if (swapList.length === 0 || !text) return text;
-  let result = text;
-  for (const swap of swapList) {
-    // Clean parentheticals e.g. "Soy Sauce (Toyo)" -> "Soy Sauce"
-    const baseName = swap.originalName.replace(/\s*\(.*?\)\s*/g, '').trim();
-    const singular = baseName.replace(/es$/i, '').replace(/s$/i, '');
-    const candidates = Array.from(
-      new Set(
-        [swap.originalName.trim(), baseName, singular].filter((s) => s.length >= 3)
-      )
-    );
-    // Sort longest first so "Soy Sauce (Toyo)" matches before "Soy Sauce"
-    candidates.sort((a, b) => b.length - a.length);
-    for (const term of candidates) {
-      const regex = new RegExp(`\\b${escapeRegex(term)}\\b`, 'gi');
-      result = result.replace(regex, swap.substituteName);
-    }
-  }
-  return result;
-}
+import { getRecipeImage } from '../../src/constants/recipeImages';
+import {
+  ActiveSwap,
+  applyIngredientSwapsToText,
+} from '../../src/utils/ingredientSwap';
 
 export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -416,19 +386,28 @@ export default function RecipeDetailScreen() {
         >
           {/* Hero Recipe Card */}
           <View style={[styles.heroCard, Shadows.card]}>
+            {getRecipeImage(recipe.id) && (
+              <Image
+                source={getRecipeImage(recipe.id)!}
+                style={styles.heroDishPhoto}
+                resizeMode="cover"
+              />
+            )}
             <View style={styles.heroTop}>
-              <View
-                style={[
-                  styles.heroIconBox,
-                  { backgroundColor: recipe.accentColor + '20' },
-                ]}
-              >
-                <Ionicons
-                  name={(recipe.iconName as any) || 'restaurant-outline'}
-                  size={36}
-                  color={recipe.accentColor || Colors.primary}
-                />
-              </View>
+              {!getRecipeImage(recipe.id) && (
+                <View
+                  style={[
+                    styles.heroIconBox,
+                    { backgroundColor: recipe.accentColor + '20' },
+                  ]}
+                >
+                  <Ionicons
+                    name={(recipe.iconName as any) || 'restaurant-outline'}
+                    size={36}
+                    color={recipe.accentColor || Colors.primary}
+                  />
+                </View>
+              )}
               <View style={styles.heroTitles}>
                 <Text style={styles.heroCategory}>{recipe.category}</Text>
                 <Text style={styles.heroTitle}>{recipe.title}</Text>
@@ -1048,11 +1027,16 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   heroIconBox: {
-    width: 52,
-    height: 52,
+    width: 64,
+    height: 64,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  heroDishImage: {
+    width: '100%',
+    height: '100%',
   },
   heroTitles: {
     flex: 1,

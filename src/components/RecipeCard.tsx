@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe } from '../types';
 import { Colors, Shadows } from '../constants/theme';
+import { getRecipeImage } from '../constants/recipeImages';
 
 interface RecipeCardProps {
   recipe: Recipe;
@@ -110,6 +111,13 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
           style={[styles.pantryCard, Shadows.card]}
         >
           <View style={styles.pantryCardHeader}>
+            {getRecipeImage(recipe.id) && (
+              <Image
+                source={getRecipeImage(recipe.id)!}
+                style={styles.pantryThumb}
+                resizeMode="cover"
+              />
+            )}
             <Text style={styles.pantryCardTitle}>{recipe.title}</Text>
             <View style={styles.matchBadge}>
               <Text style={styles.matchBadgeText}>{matchPercentage}% match</Text>
@@ -152,13 +160,21 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
         style={[styles.card, Shadows.card]}
       >
         <View style={styles.mainRow}>
-          {/* Left Icon */}
+          {/* Left Icon / Dish Image */}
           <View style={styles.iconBox}>
-            <Ionicons
-              name={(recipe.iconName as any) || 'restaurant-outline'}
-              size={22}
-              color={Colors.primary}
-            />
+            {getRecipeImage(recipe.id) ? (
+              <Image
+                source={getRecipeImage(recipe.id)!}
+                style={styles.dishImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <Ionicons
+                name={(recipe.iconName as any) || 'restaurant-outline'}
+                size={22}
+                color={Colors.primary}
+              />
+            )}
           </View>
 
           {/* Center Details */}
@@ -227,12 +243,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   iconBox: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: 12,
     backgroundColor: Colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  dishImage: {
+    width: '100%',
+    height: '100%',
   },
   detailsCol: {
     flex: 1,
@@ -310,7 +331,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
+  },
+  pantryThumb: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: Colors.surfaceSoft,
   },
   pantryCardTitle: {
     fontSize: 15,

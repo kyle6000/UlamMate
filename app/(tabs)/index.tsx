@@ -21,6 +21,7 @@ import {
   useBookmarks,
 } from '../../src/db';
 import { Colors, Shadows } from '../../src/constants/theme';
+import { getRecipeImage } from '../../src/constants/recipeImages';
 
 type TimePeriod = 'morning' | 'afternoon' | 'evening';
 
@@ -260,13 +261,21 @@ export default function KusinaDashboardScreen() {
             </View>
 
             <View style={styles.suggestionBodyRow}>
-              <View style={styles.suggestionIconFallback}>
-                <Ionicons
-                  name={(suggestedRecipe.iconName as any) || 'restaurant'}
-                  size={28}
-                  color={Colors.primary}
+              {getRecipeImage(suggestedRecipe.id) ? (
+                <Image
+                  source={getRecipeImage(suggestedRecipe.id)!}
+                  style={styles.suggestionDishImage}
+                  resizeMode="cover"
                 />
-              </View>
+              ) : (
+                <View style={styles.suggestionIconFallback}>
+                  <Ionicons
+                    name={(suggestedRecipe.iconName as any) || 'restaurant'}
+                    size={28}
+                    color={Colors.primary}
+                  />
+                </View>
+              )}
               <View style={styles.suggestionTextCol}>
                 <Text style={styles.suggestionTitle} numberOfLines={2}>
                   {suggestedRecipe.title}

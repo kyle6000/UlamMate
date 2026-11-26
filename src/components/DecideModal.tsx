@@ -7,11 +7,13 @@ import {
   StyleSheet,
   Platform,
   Animated,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe } from '../types';
 import { Colors, Shadows } from '../constants/theme';
+import { getRecipeImage } from '../constants/recipeImages';
 
 interface DecideModalProps {
   visible: boolean;
@@ -145,11 +147,19 @@ export const DecideModal: React.FC<DecideModalProps> = ({
                 { backgroundColor: recipe.accentColor + '20' },
               ]}
             >
-              <Ionicons
-                name={(recipe.iconName as any) || 'restaurant'}
-                size={38}
-                color={recipe.accentColor || Colors.primary}
-              />
+              {getRecipeImage(recipe.id) ? (
+                <Image
+                  source={getRecipeImage(recipe.id)!}
+                  style={styles.dishImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Ionicons
+                  name={(recipe.iconName as any) || 'restaurant'}
+                  size={38}
+                  color={recipe.accentColor || Colors.primary}
+                />
+              )}
             </View>
 
             <Text style={styles.title}>{recipe.title}</Text>
@@ -259,12 +269,17 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   iconContainer: {
-    width: 74,
-    height: 74,
+    width: 84,
+    height: 84,
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
+    overflow: 'hidden',
+  },
+  dishImage: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     fontSize: 21,
