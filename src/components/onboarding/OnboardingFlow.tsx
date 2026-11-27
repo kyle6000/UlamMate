@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UlamMateAnimatedIcon } from '../UlamMateAnimatedIcon';
+import { useResponsive } from '../../hooks/useResponsive';
 
 // Session-scoped flag: once the splash is dismissed by tapping, it cannot be
 // triggered again until the user fully closes and reopens the app.
@@ -241,9 +242,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   onComplete,
   onSkip,
 }) => {
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isCompactHeight = windowHeight < 700;
-  const isNarrow = windowWidth < 360;
+  const {
+    width: windowWidth,
+    height: windowHeight,
+    isSmallPhone: isNarrow,
+    isCompactHeight,
+    horizontalPadding,
+  } = useResponsive();
 
   const splashMascotSize = Math.round(Math.min(255, windowWidth * 0.64, windowHeight * 0.34));
   const heroMascotSize = Math.round(Math.min(220, windowWidth * 0.56, windowHeight * 0.29));
@@ -879,7 +884,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Top Progress Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingHorizontal: horizontalPadding, maxWidth: 540, width: '100%', alignSelf: 'center' }]}>
           <View style={styles.headerTopRow}>
             {step > 1 ? (
               <TouchableOpacity onPress={handleBack} style={styles.navPill}>
@@ -909,14 +914,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
         {/* Animated Step Content */}
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingHorizontal: horizontalPadding },
+            isCompactHeight && { paddingVertical: 6 },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
           <Animated.View
             style={[
               styles.animatedPane,
-              { opacity: fadeAnim, transform: [{ translateX: slideAnim }] },
+              { maxWidth: 520, alignSelf: 'center', opacity: fadeAnim, transform: [{ translateX: slideAnim }] },
             ]}
           >
             {renderStepBody()}
@@ -924,7 +933,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         </ScrollView>
 
         {/* Bottom Primary CTA */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingHorizontal: horizontalPadding, maxWidth: 540, width: '100%', alignSelf: 'center' }]}>
           <TouchableOpacity
             style={styles.primaryBtn}
             onPress={handleNext}

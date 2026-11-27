@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -6,9 +6,10 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useResponsive } from '../../hooks/useResponsive';
 
 export type SpotlightTargetKey = 'decide' | 'pantry' | 'skills' | 'favorites';
 
@@ -82,7 +83,9 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
   onComplete,
   onSkip,
 }) => {
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight, isSmallPhone } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const rootRef = useRef<View>(null);
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [rect, setRect] = useState<SpotlightRect | null>(null);
 
@@ -123,9 +126,14 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
   const measureCurrentTarget = useCallback(() => {
     const targetRef = targets[currentStep.key];
     if (targetRef?.current && typeof targetRef.current.measureInWindow === 'function') {
-      targetRef.current.measureInWindow((x: number, y: number, width: number, height: number) => {
-        if (width > 0 && height > 0) {
-          // Keep horizontal padding symmetric around the tab's center so the ring stays centered
+      targetRef.current.measureInWindow((tx: number, ty: number, width: number, height: number) => {
+        if (width <= 0 || height <= 0) {
+          setRect(null);
+          return;
+        }
+        const applyRect = (rx: number, ry: number) => {
+          const x = tx - rx;
+          const y = ty - ry;
           const padX = Math.min(PADDING, Math.max(2, x - 2), Math.max(2, windowWidth - (x + width) - 2));
           const ringX = x - padX;
           const ringW = width + padX * 2;
@@ -137,8 +145,16 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
             width: ringW,
             height: ringH,
           });
+        };
+
+        // Measure the Modal's own root view in window coordinates so Android status bar /
+        // translucent offsets cancel out automatically.
+        if (rootRef.current && typeof rootRef.current.measureInWindow === 'function') {
+          rootRef.current.measureInWindow((rx: number, ry: number) => {
+            applyRect(rx, ry);
+          });
         } else {
-          setRect(null);
+          applyRect(0, 0);
         }
       });
     } else {
@@ -216,11 +232,12 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
   const isTargetInLowerHalf = rect ? rect.y > windowHeight * 0.5 : false;
   const tooltipPositionStyle = rect
     ? isTargetInLowerHalf
-      ? { bottom: Math.max(20, windowHeight - rect.y + 14) }
-      : { top: Math.min(windowHeight - 250, rect.y + rect.height + 14) }
-    : { top: windowHeight * 0.32 };
+      ? { bottom: Math.max(insets.bottom + 16, windowHeight - rect.y + 14) }
+      : { top: Math.min(windowHeight - 250 - insets.bottom, Math.max(insets.top + 12, rect.y + rect.height + 14)) }
+    : { top: Math.max(insets.top + 20, windowHeight * 0.32) };
 
-  const cardMaxWidth = Math.min(420, windowWidth - 32);
+  const sideMargin = isSmallPhone ? 24 : 32;
+  const cardMaxWidth = Math.min(420, windowWidth - sideMargin);
   const cardLeftEdge = (windowWidth - cardMaxWidth) / 2;
   const targetCenterX = rect ? rect.x + rect.width / 2 : windowWidth / 2;
   const pointerLeftInCard = Math.max(
@@ -236,7 +253,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
       statusBarTranslucent
       onRequestClose={handleSkip}
     >
-      <View style={styles.root}>
+      <View ref={rootRef} collapsable={false} style={styles.root}>
         {/* 4-Panel Dimmed Cutout Backdrop */}
         {rect ? (
           <>
@@ -300,12 +317,13 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
         )}
 
         {/* Centered & Responsive Floating Coach-Mark Tooltip Card */}
-        <View pointerEvents="box-none" style={[styles.tooltipWrapper, tooltipPositionStyle]}>
+        <View pointerEvents="box-none" style={[styles.tooltipWrapper, { left: sideMargin / 2, right: sideMargin / 2 }, tooltipPositionStyle]}>
           <Animated.View
             style={[
               styles.tooltipCard,
               {
                 maxWidth: cardMaxWidth,
+                padding: isSmallPhone ? 14 : 18,
                 opacity: cardFade,
                 transform: [{ translateY: cardSlide }],
               },
@@ -321,11 +339,13 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
             </View>
 
             <View style={styles.titleRow}>
-              <Text style={styles.stepEmoji}>{currentStep.emoji}</Text>
-              <Text style={styles.title}>{currentStep.title}</Text>
+              <Text style={[styles.stepEmoji, isSmallPhone && { fontSize: 19 }]}>{currentStep.emoji}</Text>
+              <Text style={[styles.title, isSmallPhone && { fontSize: 17 }]}>{currentStep.title}</Text>
             </View>
 
-            <Text style={styles.description}>{currentStep.description}</Text>
+            <Text style={[styles.description, isSmallPhone && { fontSize: 13, lineHeight: 19, marginBottom: 12 }]}>
+              {currentStep.description}
+            </Text>
 
             <View style={styles.footerRow}>
               <View style={styles.dotsRow}>

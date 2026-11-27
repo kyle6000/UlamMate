@@ -1,7 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookmarks } from '../../src/db';
 import { Colors } from '../../src/constants/theme';
@@ -10,6 +10,8 @@ import { SpotlightTargetKey } from '../../src/components/onboarding/SpotlightTou
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const isSmallPhone = windowWidth < 360;
   const { bookmarks } = useBookmarks();
   const spotlightTargets = useSpotlightTargets();
   const bookmarkCount = bookmarks.length > 0 ? bookmarks.length : undefined;
@@ -43,7 +45,9 @@ export default function TabLayout() {
     insets.bottom,
     Platform.OS === 'ios' ? 28 : Platform.OS === 'android' ? 16 : 14
   );
-  const tabHeight = 68 + bottomInset;
+  const tabHeight = (isSmallPhone ? 62 : 68) + bottomInset;
+  const iconSize = isSmallPhone ? 20 : 22;
+  const homeIconSize = isSmallPhone ? 22 : 24;
 
   return (
     <Tabs
@@ -70,9 +74,9 @@ export default function TabLayout() {
           paddingVertical: 2,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: isSmallPhone ? 10 : 11,
           fontWeight: '700',
-          lineHeight: 14,
+          lineHeight: isSmallPhone ? 12 : 14,
           marginTop: 2,
           paddingBottom: 2,
         },
@@ -86,7 +90,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'sparkles' : 'sparkles-outline'}
-              size={22}
+              size={iconSize}
               color={color as string}
             />
           ),
@@ -100,7 +104,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'basket' : 'basket-outline'}
-              size={22}
+              size={iconSize}
               color={color as string}
             />
           ),
@@ -113,7 +117,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
-              size={24}
+              size={homeIconSize}
               color={color as string}
             />
           ),
@@ -127,7 +131,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'book' : 'book-outline'}
-              size={22}
+              size={iconSize}
               color={color as string}
             />
           ),
@@ -148,7 +152,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'bookmark' : 'bookmark-outline'}
-              size={22}
+              size={iconSize}
               color={color as string}
             />
           ),

@@ -10,7 +10,6 @@ import Svg, {
   Path,
   Rect,
   Text as SvgText,
-  TSpan,
 } from 'react-native-svg';
 
 const AnimatedG = Animated.createAnimatedComponent(G);
@@ -327,33 +326,55 @@ export const UlamMateAnimatedIcon: React.FC<UlamMateAnimatedIconProps> = ({
               />
             </AnimatedG>
 
-            {/* Stroke/outline layer — identical TSpan structure for exact native & web alignment */}
+            {/* Stroke/outline layer — split at center so Ulam & Mate never clip or drift on Android/iOS */}
             <SvgText
-              x="256"
+              x="252"
               y="430"
-              textAnchor="middle"
-              fontSize="80"
+              textAnchor="end"
+              fontSize="70"
               fontWeight="900"
               fill="none"
               stroke="#432113"
-              strokeWidth={18}
+              strokeWidth={16}
               strokeLinejoin="round"
             >
-              <TSpan fill="none">Ulam</TSpan>
-              <TSpan fill="none">Mate</TSpan>
+              Ulam
             </SvgText>
-            {/* Colored fill layer — cream "Ulam", green "Mate" */}
             <SvgText
-              x="256"
+              x="254"
               y="430"
-              textAnchor="middle"
-              fontSize="80"
+              textAnchor="start"
+              fontSize="70"
               fontWeight="900"
               fill="none"
+              stroke="#432113"
+              strokeWidth={16}
+              strokeLinejoin="round"
+            >
+              Mate
+            </SvgText>
+            {/* Colored fill layer — exact same coordinates for pixel-perfect alignment */}
+            <SvgText
+              x="252"
+              y="430"
+              textAnchor="end"
+              fontSize="70"
+              fontWeight="900"
+              fill="#F7E1B5"
               stroke="none"
             >
-              <TSpan fill="#F7E1B5">Ulam</TSpan>
-              <TSpan fill="#7CA843">Mate</TSpan>
+              Ulam
+            </SvgText>
+            <SvgText
+              x="254"
+              y="430"
+              textAnchor="start"
+              fontSize="70"
+              fontWeight="900"
+              fill="#7CA843"
+              stroke="none"
+            >
+              Mate
             </SvgText>
 
             <AnimatedG opacity={sparkleOpacity}>
