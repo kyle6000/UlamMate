@@ -2,6 +2,7 @@
   "expo": {
     "name": "UlamMate",
     "slug": "ulammate",
+    "owner": "isoldexyz-team",
     "scheme": "ulammate",
     "version": "1.0.2",
     "orientation": "portrait",
@@ -42,7 +43,8 @@
           "backgroundColor": "#D95D39"
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "expo-asset"
     ],
     "extra": {
       "router": {
