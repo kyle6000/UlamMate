@@ -1,15 +1,42 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookmarks } from '../../src/db';
 import { Colors } from '../../src/constants/theme';
+import { useSpotlightTargets } from '../../src/context/SpotlightContext';
+import { SpotlightTargetKey } from '../../src/components/onboarding/SpotlightTour';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const { bookmarks } = useBookmarks();
+  const spotlightTargets = useSpotlightTargets();
   const bookmarkCount = bookmarks.length > 0 ? bookmarks.length : undefined;
+
+  const makeSpotlightTabButton = (targetKey: SpotlightTargetKey) => {
+    return function SpotlightTabButton(props: any) {
+      return (
+        <View
+          ref={spotlightTargets?.[targetKey]}
+          collapsable={false}
+          style={{ flex: 1 }}
+        >
+          <Pressable
+            onPress={props.onPress}
+            onLongPress={props.onLongPress}
+            accessibilityRole={props.accessibilityRole}
+            accessibilityState={props.accessibilityState}
+            accessibilityLabel={props.accessibilityLabel}
+            testID={props.testID}
+            style={props.style}
+          >
+            {props.children}
+          </Pressable>
+        </View>
+      );
+    };
+  };
 
   // Ensure bottom navigation respects device system navigation bar / gestures with ample height
   const bottomInset = Math.max(
@@ -55,6 +82,7 @@ export default function TabLayout() {
         name="decide"
         options={{
           title: 'Decide',
+          tabBarButton: makeSpotlightTabButton('decide'),
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'sparkles' : 'sparkles-outline'}
@@ -68,6 +96,7 @@ export default function TabLayout() {
         name="pantry"
         options={{
           title: 'Pantry',
+          tabBarButton: makeSpotlightTabButton('pantry'),
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'basket' : 'basket-outline'}
@@ -94,6 +123,7 @@ export default function TabLayout() {
         name="basics"
         options={{
           title: 'Skills',
+          tabBarButton: makeSpotlightTabButton('skills'),
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'book' : 'book-outline'}
@@ -107,6 +137,7 @@ export default function TabLayout() {
         name="saved"
         options={{
           title: 'Favorites',
+          tabBarButton: makeSpotlightTabButton('favorites'),
           tabBarBadge: bookmarkCount,
           tabBarBadgeStyle: {
             backgroundColor: Colors.accentGreenDark,

@@ -1,0 +1,1495 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Dimensions,
+  Easing,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { UlamMateAnimatedIcon } from '../UlamMateAnimatedIcon';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+// Session-scoped flag: once the splash is dismissed by tapping, it cannot be
+// triggered again until the user fully closes and reopens the app.
+let splashDismissedThisSession = false;
+
+export type SkillLevel = 'zero_experience' | 'beginner' | 'confident';
+export type BudgetTier = 'tipid' | 'sulit' | 'handaan';
+export type TimeWindowKey = 'auto' | 'morning' | 'afternoon' | 'evening';
+
+export interface MealNotificationPrefs {
+  breakfast: boolean; // Morning Pick
+  lunch: boolean;     // Afternoon Pick
+  dinner: boolean;    // Evening Pick
+}
+
+export interface OnboardingPreferences {
+  userName: string;
+  kusinaVibes: string[];
+  skillLevel: SkillLevel;
+  budgetTier: BudgetTier;
+  mealNotifications: MealNotificationPrefs;
+}
+
+export interface OnboardingFlowProps {
+  initialName?: string;
+  onComplete: (preferences: OnboardingPreferences) => void;
+  onSkip?: () => void;
+}
+
+const TOTAL_STEPS = 10;
+
+const PALETTE = {
+  bg: '#FFFDF8',
+  surface: '#FFF6EC',
+  surfaceAlt: '#F9EDE0',
+  primary: '#D95D39',
+  primaryDark: '#B54524',
+  herb: '#7CA843',
+  gold: '#D99B38',
+  text: '#2B1E16',
+  textMuted: '#6E5849',
+  border: '#EFE4D6',
+  white: '#FFFFFF',
+};
+
+interface TimeMealContext {
+  slotKey: 'morning' | 'afternoon' | 'evening';
+  greeting: string;
+  windowLabel: string;
+  mealCategory: string;
+  emoji: string;
+  suggestedDishes: {
+    name: string;
+    time: string;
+    cost: string;
+    tag: string;
+  }[];
+}
+
+export function getTimeOfDayMealContext(
+  overrideWindow: TimeWindowKey = 'auto',
+  now: Date = new Date()
+): TimeMealContext {
+  const hour = now.getHours();
+
+  const resolvedSlot: 'morning' | 'afternoon' | 'evening' =
+    overrideWindow !== 'auto'
+      ? overrideWindow
+      : hour < 12
+      ? 'morning'
+      : hour < 18
+      ? 'afternoon'
+      : 'evening';
+
+  if (resolvedSlot === 'morning') {
+    return {
+      slotKey: 'morning',
+      greeting: 'Magandang araw',
+      windowLabel: 'Morning Pick · Great for Breakfast',
+      mealCategory: 'Morning Dish',
+      emoji: '🌅',
+      suggestedDishes: [
+        { name: 'Scrambled Egg with Tomatoes', time: '12 mins', cost: '₱45', tag: 'Breakfast & Quick Eats' },
+        { name: 'Tortang Talong (Eggplant Omelet)', time: '25 mins', cost: '₱70', tag: 'Pantry Classic' },
+        { name: 'Comforting Arroz Caldo', time: '35 mins', cost: '₱125', tag: 'Warm & Cozy' },
+      ],
+    };
+  }
+
+  if (resolvedSlot === 'afternoon') {
+    return {
+      slotKey: 'afternoon',
+      greeting: 'Magandang hapon',
+      windowLabel: 'Afternoon Pick · Hearty Lunch Idea',
+      mealCategory: 'Lunch Dish',
+      emoji: '☀️',
+      suggestedDishes: [
+        { name: 'Classic Chicken Adobo', time: '35 mins', cost: '₱210', tag: 'Comfort Stew' },
+        { name: 'Pork Sinigang (Sinigang na Baboy)', time: '60 mins', cost: '₱340', tag: 'Soups & Broths' },
+        { name: 'Ginisang Munggo', time: '45 mins', cost: '₱95', tag: 'Sulit Lunch' },
+      ],
+    };
+  }
+
+  return {
+    slotKey: 'evening',
+    greeting: 'Magandang gabi',
+    windowLabel: 'Evening Pick · Comforting Dinner',
+    mealCategory: 'Dinner Dish',
+    emoji: '🌙',
+    suggestedDishes: [
+      { name: 'Chicken Tinola', time: '35 mins', cost: '₱230', tag: 'Soups & Broths' },
+      { name: 'Nilagang Baboy', time: '55 mins', cost: '₱320', tag: 'Comfort Dinner' },
+      { name: 'Crispy Tofu Sisig', time: '25 mins', cost: '₱90', tag: 'Pantry Classic' },
+    ],
+  };
+}
+
+const DEMO_PANTRY_ITEMS = [
+  { id: 'chicken', label: 'Chicken', emoji: '🍗' },
+  { id: 'egg', label: 'Itlog', emoji: '🥚' },
+  { id: 'garlic', label: 'Bawang', emoji: '🧄' },
+  { id: 'tomato', label: 'Kamatis', emoji: '🍅' },
+  { id: 'soy', label: 'Toyo & Suka', emoji: '🍶' },
+  { id: 'kangkong', label: 'Kangkong', emoji: '🥬' },
+  { id: 'sardines', label: 'Sardinas', emoji: '🥫' },
+  { id: 'potato', label: 'Patatas', emoji: '🥔' },
+];
+
+const KUSINA_VIBES = [
+  { id: 'soups', title: 'Soups & Broths', sub: 'Sinigang, Tinola, Nilaga', emoji: '🍲' },
+  { id: 'pantry', title: 'Pantry Classics', sub: 'Sardinas, Tuna Sisig, Torta', emoji: '🥫' },
+  { id: 'quick', title: 'Quick 15-Min', sub: 'Adobong Kangkong, Ginisa', emoji: '⚡' },
+  { id: 'stews', title: 'Comfort Stews', sub: 'Adobo, Bistek, Giniling', emoji: '🥘' },
+  { id: 'veggies', title: 'Gulay & Healthy', sub: 'Pinakbet, Sayote, Pechay', emoji: '🥦' },
+  { id: 'seafood', title: 'Seafood Picks', sub: 'Bangus, Sarciado, Pusit', emoji: '🐟' },
+];
+
+const SKILL_OPTIONS: { id: SkillLevel; label: string; desc: string; emoji: string }[] = [
+  { id: 'zero_experience', label: 'Zero Experience', desc: 'Simple steps & foolproof timers', emoji: '🌱' },
+  { id: 'beginner', label: 'Beginner', desc: 'Comfortable with daily lutong bahay', emoji: '👨‍🍳' },
+  { id: 'confident', label: 'Confident', desc: 'Ready for hearty stews & sauces', emoji: '🔥' },
+];
+
+const BUDGET_OPTIONS: { id: BudgetTier; label: string; range: string }[] = [
+  { id: 'tipid', label: 'Petsa de Peligro', range: '₱45 – ₱135' },
+  { id: 'sulit', label: 'Sulit Everyday', range: '₱160 – ₱250' },
+  { id: 'handaan', label: 'Weekend Feast', range: '₱300+' },
+];
+
+const CONFETTI_COLORS = ['#D95D39', '#7CA843', '#D99B38', '#F2A65A', '#E67B6A'];
+
+const ConfettiBurst: React.FC = () => {
+  const [pieces] = useState(() =>
+    Array.from({ length: 18 }, (_, idx) => ({
+      anim: new Animated.Value(0),
+      left: SCREEN_WIDTH * 0.1 + ((idx * 43) % (SCREEN_WIDTH * 0.8)),
+      drift: (idx % 2 === 0 ? 1 : -1) * (18 + (idx % 4) * 10),
+      color: CONFETTI_COLORS[idx % CONFETTI_COLORS.length],
+      size: 7 + (idx % 3) * 3,
+      delay: (idx % 6) * 90,
+    }))
+  );
+
+  useEffect(() => {
+    const animations = pieces.map((p) =>
+      Animated.sequence([
+        Animated.delay(p.delay),
+        Animated.timing(p.anim, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    Animated.parallel(animations).start();
+  }, [pieces]);
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {pieces.map((p, idx) => {
+        const translateY = p.anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [-20, SCREEN_HEIGHT * 0.55],
+        });
+        const translateX = p.anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, p.drift],
+        });
+        const rotate = p.anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: ['0deg', idx % 2 === 0 ? '260deg' : '-260deg'],
+        });
+        const opacity = p.anim.interpolate({
+          inputRange: [0, 0.8, 1],
+          outputRange: [1, 1, 0],
+        });
+
+        return (
+          <Animated.View
+            key={idx}
+            style={{
+              position: 'absolute',
+              top: 40,
+              left: p.left,
+              width: p.size,
+              height: p.size * 0.65,
+              borderRadius: 2,
+              backgroundColor: p.color,
+              opacity,
+              transform: [{ translateY }, { translateX }, { rotate }],
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+};
+
+export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
+  initialName = '',
+  onComplete,
+  onSkip,
+}) => {
+  // Show animated splash once per app launch until the user taps anywhere
+  const [showSplash, setShowSplash] = useState<boolean>(() => !splashDismissedThisSession);
+  const [step, setStep] = useState<number>(1);
+  const [nameInput, setNameInput] = useState<string>(initialName);
+  const [demoPantry, setDemoPantry] = useState<string[]>(['chicken', 'garlic', 'soy']);
+  const [kusinaVibes, setKusinaVibes] = useState<string[]>(['soups', 'stews']);
+  const [skillLevel, setSkillLevel] = useState<SkillLevel>('beginner');
+  const [budgetTier, setBudgetTier] = useState<BudgetTier>('sulit');
+  const [mealNotifications, setMealNotifications] = useState<MealNotificationPrefs>({
+    breakfast: true,
+    lunch: true,
+    dinner: true,
+  });
+  const [demoSpinIndex, setDemoSpinIndex] = useState<number>(0);
+
+  // Splash animation values
+  const [splashScale] = useState(() => new Animated.Value(0.84));
+  const [splashOpacity] = useState(() => new Animated.Value(0));
+  const [splashProgress] = useState(() => new Animated.Value(0));
+  const isDismissingSplash = useRef(false);
+
+  // Step transition animation values
+  const [fadeAnim] = useState(() => new Animated.Value(1));
+  const [slideAnim] = useState(() => new Animated.Value(0));
+
+  const displayName = nameInput.trim() || 'Chef';
+
+  const timeContext = useMemo(() => getTimeOfDayMealContext('auto'), []);
+
+  // Run splash entrance + loading bar animation
+  useEffect(() => {
+    if (!showSplash) return;
+
+    splashScale.setValue(0.84);
+    splashOpacity.setValue(0);
+    splashProgress.setValue(0);
+
+    Animated.parallel([
+      Animated.spring(splashScale, {
+        toValue: 1,
+        friction: 6,
+        tension: 65,
+        useNativeDriver: true,
+      }),
+      Animated.timing(splashOpacity, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(splashProgress, {
+        toValue: 1,
+        duration: 2400,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: false,
+      }),
+    ]).start();
+  }, [showSplash, splashOpacity, splashProgress, splashScale]);
+
+  const dismissSplash = () => {
+    if (isDismissingSplash.current || splashDismissedThisSession) return;
+    isDismissingSplash.current = true;
+    splashDismissedThisSession = true;
+
+    Animated.timing(splashOpacity, {
+      toValue: 0,
+      duration: 240,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start(() => {
+      setShowSplash(false);
+      setStep(1);
+    });
+  };
+
+  const transitionToStep = (nextStep: number) => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 130,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: nextStep > step ? -14 : 14,
+        duration: 130,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setStep(nextStep);
+      slideAnim.setValue(nextStep > step ? 14 : -14);
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 210,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(slideAnim, {
+          toValue: 0,
+          duration: 210,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start();
+    });
+  };
+
+  const handleNext = () => {
+    if (step < TOTAL_STEPS) {
+      transitionToStep(step + 1);
+    } else {
+      onComplete({
+        userName: displayName,
+        kusinaVibes: kusinaVibes.length > 0 ? kusinaVibes : ['stews'],
+        skillLevel,
+        budgetTier,
+        mealNotifications,
+      });
+    }
+  };
+
+  const handleBack = () => {
+    if (step > 1) {
+      transitionToStep(step - 1);
+    }
+  };
+
+  const toggleDemoPantry = (id: string) => {
+    setDemoPantry((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleVibe = (id: string) => {
+    setKusinaVibes((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleMealNotif = (meal: keyof MealNotificationPrefs) => {
+    setMealNotifications((prev) => ({
+      ...prev,
+      [meal]: !prev[meal],
+    }));
+  };
+
+  // Pre-Step-1 Animated Splash Screen
+  if (showSplash) {
+    const loaderWidth = splashProgress.interpolate({
+      inputRange: [0, 1],
+      outputRange: ['0%', '100%'],
+    });
+
+    return (
+      <SafeAreaView style={styles.splashSafeArea}>
+        <Pressable style={styles.splashContainer} onPress={dismissSplash}>
+          <Animated.View
+            style={[
+              styles.splashCenter,
+              {
+                opacity: splashOpacity,
+                transform: [{ scale: splashScale }],
+              },
+            ]}
+          >
+            <UlamMateAnimatedIcon size={255} variant="full" />
+            <View style={styles.splashLoaderTrack}>
+              <Animated.View style={[styles.splashLoaderFill, { width: loaderWidth }]} />
+            </View>
+            <Text style={styles.splashHint}>Tap anywhere to continue</Text>
+          </Animated.View>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  const matchedDishesCount = Math.max(2, demoPantry.length * 3 + 1);
+  const enabledNotifCount = Object.values(mealNotifications).filter(Boolean).length;
+
+  const renderStepBody = () => {
+    switch (step) {
+      case 1:
+        return (
+          <View style={styles.centerBlock}>
+            <UlamMateAnimatedIcon size={225} variant="full" style={styles.mascotSpacing} />
+            <Text style={styles.heroTitle}>
+              “Anong Ulam?”{'\n'}
+              <Text style={styles.accentText}>Solved in Seconds.</Text>
+            </Text>
+            <Text style={styles.bodyCopy}>
+              Your everyday Filipino meal companion—smart pantry matching, time-based ulam picks,
+              and 35+ offline recipes ready whenever hunger hits.
+            </Text>
+          </View>
+        );
+
+      case 2:
+        return (
+          <View style={styles.centerBlock}>
+            <UlamMateAnimatedIcon size={130} variant="mascot" />
+            <Text style={styles.stepTitle}>What should we call you, Chef?</Text>
+            <Text style={styles.bodyCopy}>
+              Before we step into the kitchen, enter your first name or nickname to personalize your
+              Kusina dashboard.
+            </Text>
+
+            <View style={styles.inputCard}>
+              <Text style={styles.inputLabel}>YOUR NAME OR NICKNAME</Text>
+              <TextInput
+                value={nameInput}
+                onChangeText={setNameInput}
+                placeholder="e.g., Chef"
+                placeholderTextColor="#B59F8E"
+                style={styles.textInput}
+                maxLength={24}
+                returnKeyType="done"
+              />
+              <View style={styles.quickNamesRow}>
+                {['Chef', 'Kusinero', 'Ate', 'Kuya'].map((preset) => (
+                  <TouchableOpacity
+                    key={preset}
+                    onPress={() => setNameInput(preset)}
+                    style={[
+                      styles.miniChip,
+                      nameInput.trim() === preset && styles.miniChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.miniChipText,
+                        nameInput.trim() === preset && styles.miniChipTextActive,
+                      ]}
+                    >
+                      {preset}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </View>
+        );
+
+      case 3: {
+        const dishes = timeContext.suggestedDishes;
+        const currentSample = dishes[demoSpinIndex % dishes.length];
+        return (
+          <View style={styles.centerBlock}>
+            <UlamMateAnimatedIcon size={135} variant="mascot" />
+            <Text style={styles.stepTitle}>Time-Smart Ulam Picker</Text>
+            <Text style={styles.bodyCopy}>
+              {timeContext.greeting}, {displayName}! Tap shuffle to preview{' '}
+              <Text style={styles.boldText}>{timeContext.mealCategory.toLowerCase()}</Text> picks
+              from UlamMate’s offline recipe collection.
+            </Text>
+
+            <View style={styles.showcaseCard}>
+              <View style={styles.cardTopRow}>
+                <Text style={styles.tagPill}>
+                  {timeContext.emoji} {currentSample.tag}
+                </Text>
+                <Text style={styles.metaText}>⏱ {currentSample.time}</Text>
+              </View>
+              <Text style={styles.dishTitle}>{currentSample.name}</Text>
+              <Text style={styles.dishSub}>
+                {timeContext.windowLabel} • Est. Cost: {currentSample.cost}
+              </Text>
+
+              <TouchableOpacity
+                style={styles.shuffleBtn}
+                onPress={() => setDemoSpinIndex((i) => i + 1)}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.shuffleBtnText}>🎲 Try Another {timeContext.mealCategory}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        );
+      }
+
+      case 4:
+        return (
+          <View style={styles.centerBlock}>
+            <UlamMateAnimatedIcon size={130} variant="mascot" />
+            <Text style={styles.stepTitle}>Cook With What You Have</Text>
+            <Text style={styles.bodyCopy}>
+              Check off ingredients in your Pantry—UlamMate ranks Filipino recipes you can cook right
+              now without a grocery run.
+            </Text>
+
+            <View style={styles.chipGrid}>
+              {DEMO_PANTRY_ITEMS.map((item) => {
+                const selected = demoPantry.includes(item.id);
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    onPress={() => toggleDemoPantry(item.id)}
+                    style={[styles.ingredientChip, selected && styles.ingredientChipActive]}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.chipEmoji}>{item.emoji}</Text>
+                    <Text
+                      style={[
+                        styles.ingredientChipText,
+                        selected && styles.ingredientChipTextActive,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.matchBanner}>
+              <Text style={styles.matchBannerText}>
+                ✨ <Text style={styles.boldText}>{matchedDishesCount} Pinoy ulam recipes</Text>{' '}
+                unlocked with your selection!
+              </Text>
+            </View>
+          </View>
+        );
+
+      case 5:
+        return (
+          <View style={styles.centerBlock}>
+            <UlamMateAnimatedIcon size={120} variant="mascot" />
+            <Text style={styles.stepTitle}>Pick Your Kusina Vibes</Text>
+            <Text style={styles.bodyCopy}>
+              Select the styles of ulam you love most. You can explore every category anytime.
+            </Text>
+
+            <View style={styles.vibeGrid}>
+              {KUSINA_VIBES.map((vibe) => {
+                const active = kusinaVibes.includes(vibe.id);
+                return (
+                  <TouchableOpacity
+                    key={vibe.id}
+                    onPress={() => toggleVibe(vibe.id)}
+                    style={[styles.vibeCard, active && styles.vibeCardActive]}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.vibeEmoji}>{vibe.emoji}</Text>
+                    <Text style={[styles.vibeTitle, active && styles.vibeTitleActive]}>
+                      {vibe.title}
+                    </Text>
+                    <Text style={styles.vibeSub}>{vibe.sub}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        );
+
+      case 6:
+        return (
+          <View style={styles.centerBlock}>
+            <UlamMateAnimatedIcon size={120} variant="mascot" />
+            <Text style={styles.stepTitle}>Skill & Budget Comfort</Text>
+            <Text style={styles.bodyCopy}>
+              UlamMate lets you filter every recipe by cooking skill and typical palengke budget.
+            </Text>
+
+            <Text style={styles.sectionLabel}>COOKING EXPERIENCE</Text>
+            <View style={styles.stackList}>
+              {SKILL_OPTIONS.map((opt) => {
+                const active = skillLevel === opt.id;
+                return (
+                  <TouchableOpacity
+                    key={opt.id}
+                    onPress={() => setSkillLevel(opt.id)}
+                    style={[styles.selectRow, active && styles.selectRowActive]}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.rowEmoji}>{opt.emoji}</Text>
+                    <View style={styles.rowTextWrap}>
+                      <Text style={[styles.rowTitle, active && styles.rowTitleActive]}>
+                        {opt.label}
+                      </Text>
+                      <Text style={styles.rowDesc}>{opt.desc}</Text>
+                    </View>
+                    <View style={[styles.radioOuter, active && styles.radioOuterActive]}>
+                      {active && <View style={styles.radioInner} />}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.sectionLabel, { marginTop: 14 }]}>TYPICAL ULAM BUDGET</Text>
+            <View style={styles.budgetRow}>
+              {BUDGET_OPTIONS.map((b) => {
+                const active = budgetTier === b.id;
+                return (
+                  <TouchableOpacity
+                    key={b.id}
+                    onPress={() => setBudgetTier(b.id)}
+                    style={[styles.budgetCard, active && styles.budgetCardActive]}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.budgetLabel, active && styles.budgetLabelActive]}>
+                      {b.label}
+                    </Text>
+                    <Text style={styles.budgetRange}>{b.range}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        );
+
+      case 7:
+        return (
+          <View style={styles.centerBlock}>
+            <ConfettiBurst />
+            <UlamMateAnimatedIcon size={160} variant="mascot" />
+            <View style={[styles.pillBadge, { backgroundColor: '#EAF4DF', borderColor: '#C5DFAA' }]}>
+              <Text style={[styles.pillBadgeText, { color: '#4E7521' }]}>
+                KUSINA PROFILE READY
+              </Text>
+            </View>
+            <Text style={styles.stepTitle}>Ayos, {displayName}! You’re All Set</Text>
+            <Text style={styles.bodyCopy}>
+              Your offline Filipino recipe library is ready—no internet or account sign-up needed.
+            </Text>
+
+            <View style={styles.summaryBox}>
+              <Text style={styles.summaryLine}>
+                🍲 <Text style={styles.boldText}>{kusinaVibes.length || 1} Kusina Vibes</Text>{' '}
+                selected
+              </Text>
+              <Text style={styles.summaryLine}>
+                👨‍🍳 Skill:{' '}
+                <Text style={styles.boldText}>
+                  {SKILL_OPTIONS.find((s) => s.id === skillLevel)?.label}
+                </Text>
+              </Text>
+              <Text style={styles.summaryLine}>
+                💰 Budget:{' '}
+                <Text style={styles.boldText}>
+                  {BUDGET_OPTIONS.find((b) => b.id === budgetTier)?.label}
+                </Text>
+              </Text>
+            </View>
+          </View>
+        );
+
+      case 8:
+        return (
+          <View style={styles.centerBlock}>
+            <UlamMateAnimatedIcon size={120} variant="mascot" />
+            <Text style={styles.stepTitle}>Daily Kusina Dish Picks</Text>
+            <Text style={styles.bodyCopy}>
+              See automatic dish suggestions on your Kusina home screen for Morning, Afternoon, and
+              Evening meals.
+            </Text>
+
+            {/* Quick Toggle All / None Bar */}
+            <View style={styles.notifPresetRow}>
+              <TouchableOpacity
+                onPress={() =>
+                  setMealNotifications({ breakfast: true, lunch: true, dinner: true })
+                }
+                style={[
+                  styles.presetChip,
+                  enabledNotifCount === 3 && styles.presetChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.presetChipText,
+                    enabledNotifCount === 3 && styles.presetChipTextActive,
+                  ]}
+                >
+                  ✨ Enable All 3 Meals
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() =>
+                  setMealNotifications({ breakfast: false, lunch: false, dinner: false })
+                }
+                style={[
+                  styles.presetChip,
+                  enabledNotifCount === 0 && styles.presetChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.presetChipText,
+                    enabledNotifCount === 0 && styles.presetChipTextActive,
+                  ]}
+                >
+                  🔕 Mute All
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Individual Morning, Afternoon & Evening Suggestion Toggles */}
+            <View style={styles.stackList}>
+              {[
+                {
+                  key: 'breakfast' as keyof MealNotificationPrefs,
+                  emoji: '🌅',
+                  title: 'Morning Pick • Breakfast',
+                  window: 'Before 12:00 PM',
+                  sample: `Magandang araw, ${displayName}! Pick: Tortang Talong`,
+                },
+                {
+                  key: 'lunch' as keyof MealNotificationPrefs,
+                  emoji: '☀️',
+                  title: 'Afternoon Pick • Lunch',
+                  window: '12:00 PM – 5:59 PM',
+                  sample: `Magandang hapon, ${displayName}! Pick: Classic Chicken Adobo`,
+                },
+                {
+                  key: 'dinner' as keyof MealNotificationPrefs,
+                  emoji: '🌙',
+                  title: 'Evening Pick • Dinner',
+                  window: '6:00 PM onwards',
+                  sample: `Magandang gabi, ${displayName}! Pick: Chicken Tinola`,
+                },
+              ].map((item) => {
+                const enabled = mealNotifications[item.key];
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    onPress={() => toggleMealNotif(item.key)}
+                    style={[styles.notifCard, enabled && styles.notifCardActive]}
+                    activeOpacity={0.85}
+                  >
+                    <View style={styles.notifTopRow}>
+                      <View style={styles.notifTitleWrap}>
+                        <Text style={styles.rowEmoji}>{item.emoji}</Text>
+                        <View>
+                          <Text style={[styles.rowTitle, enabled && styles.rowTitleActive]}>
+                            {item.title}
+                          </Text>
+                          <Text style={styles.notifWindowText}>{item.window}</Text>
+                        </View>
+                      </View>
+                      <View style={[styles.togglePill, enabled && styles.togglePillActive]}>
+                        <Text
+                          style={[
+                            styles.togglePillText,
+                            enabled && styles.togglePillTextActive,
+                          ]}
+                        >
+                          {enabled ? 'ON' : 'OFF'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.notifSampleText}>“{item.sample}”</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        );
+
+      case 9:
+        return (
+          <View style={styles.centerBlock}>
+            <UlamMateAnimatedIcon size={135} variant="mascot" />
+            <Text style={styles.stepTitle}>Built-In Kusina Helpers</Text>
+            <Text style={styles.bodyCopy}>
+              Even when you’re missing an ingredient mid-cook, UlamMate keeps your dish on track.
+            </Text>
+
+            <View style={styles.featureCard}>
+              <Text style={styles.featureHeader}>🔄 Instant Ingredient Substitutes</Text>
+              <Text style={styles.featureDetail}>
+                Out of <Text style={styles.boldText}>Calamansi</Text> or{' '}
+                <Text style={styles.boldText}>Patis</Text>? Tap any ingredient inside a recipe for
+                offline household swaps.
+              </Text>
+            </View>
+
+            <View style={[styles.featureCard, { marginTop: 12 }]}>
+              <Text style={styles.featureHeader}>⏱ Hands-Free Step Timers & Troubleshooting</Text>
+              <Text style={styles.featureDetail}>
+                Launch built-in countdown timers on cooking steps and check quick fixes if a dish
+                turns too salty or needs rescuing.
+              </Text>
+            </View>
+          </View>
+        );
+
+      case 10:
+      default:
+        return (
+          <View style={styles.centerBlock}>
+            <UlamMateAnimatedIcon size={215} variant="full" style={styles.mascotSpacing} />
+            <Text style={styles.heroTitle}>
+              {timeContext.greeting},{'\n'}
+              <Text style={styles.accentText}>{displayName}!</Text>
+            </Text>
+            <Text style={styles.bodyCopy}>
+              Your Kusina is ready with 35+ offline Filipino recipes. Next up: a quick 4-step
+              spotlight tour of your tabs.
+            </Text>
+          </View>
+        );
+    }
+  };
+
+  const progressPercent = (step / TOTAL_STEPS) * 100;
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* Top Progress Header */}
+        <View style={styles.header}>
+          <View style={styles.headerTopRow}>
+            {step > 1 ? (
+              <TouchableOpacity onPress={handleBack} style={styles.navPill}>
+                <Text style={styles.navPillText}>← Back</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={{ width: 56 }} />
+            )}
+
+            <Text style={styles.stepIndicator}>
+              {step} / {TOTAL_STEPS}
+            </Text>
+
+            {onSkip && step < TOTAL_STEPS ? (
+              <TouchableOpacity onPress={onSkip} style={styles.navPill}>
+                <Text style={styles.skipText}>Skip</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={{ width: 56 }} />
+            )}
+          </View>
+
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
+          </View>
+        </View>
+
+        {/* Animated Step Content */}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Animated.View
+            style={[
+              styles.animatedPane,
+              { opacity: fadeAnim, transform: [{ translateX: slideAnim }] },
+            ]}
+          >
+            {renderStepBody()}
+          </Animated.View>
+        </ScrollView>
+
+        {/* Bottom Primary CTA */}
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={handleNext}
+            activeOpacity={0.88}
+          >
+            <Text style={styles.primaryBtnText}>
+              {step === 1
+                ? 'Get Started'
+                : step === TOTAL_STEPS
+                ? 'Enter UlamMate & Start Tour →'
+                : 'Continue'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  splashSafeArea: {
+    flex: 1,
+    backgroundColor: PALETTE.bg,
+  },
+  splashContainer: {
+    flex: 1,
+    backgroundColor: PALETTE.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+  splashCenter: {
+    alignItems: 'center',
+    width: '100%',
+  },
+  splashLoaderTrack: {
+    marginTop: 22,
+    width: 160,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: PALETTE.surfaceAlt,
+    overflow: 'hidden',
+  },
+  splashLoaderFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: PALETTE.primary,
+  },
+  splashHint: {
+    marginTop: 12,
+    fontSize: 12,
+    fontWeight: '600',
+    color: PALETTE.textMuted,
+  },
+  safeArea: {
+    flex: 1,
+    backgroundColor: PALETTE.bg,
+  },
+  container: {
+    flex: 1,
+    backgroundColor: PALETTE.bg,
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'android' ? 14 : 8,
+    paddingBottom: 10,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  navPill: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+  },
+  navPillText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: PALETTE.text,
+  },
+  skipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: PALETTE.textMuted,
+  },
+  stepIndicator: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: PALETTE.textMuted,
+  },
+  progressTrack: {
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: PALETTE.surfaceAlt,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: PALETTE.primary,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+  },
+  animatedPane: {
+    width: '100%',
+  },
+  centerBlock: {
+    alignItems: 'center',
+    width: '100%',
+  },
+  mascotSpacing: {
+    marginVertical: 10,
+  },
+  pillBadge: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+    marginBottom: 8,
+  },
+  pillBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    color: PALETTE.primary,
+  },
+  heroTitle: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: PALETTE.text,
+    textAlign: 'center',
+    lineHeight: 35,
+    marginTop: 6,
+    marginBottom: 10,
+  },
+  stepTitle: {
+    fontSize: 23,
+    fontWeight: '900',
+    color: PALETTE.text,
+    textAlign: 'center',
+    lineHeight: 29,
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  accentText: {
+    color: PALETTE.primary,
+  },
+  bodyCopy: {
+    fontSize: 14.5,
+    lineHeight: 21,
+    color: PALETTE.textMuted,
+    textAlign: 'center',
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+  boldText: {
+    fontWeight: '800',
+    color: PALETTE.text,
+  },
+  inputCard: {
+    width: '100%',
+    backgroundColor: PALETTE.surface,
+    borderRadius: 20,
+    padding: 15,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+  },
+  inputLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    color: PALETTE.textMuted,
+    marginBottom: 8,
+  },
+  textInput: {
+    backgroundColor: PALETTE.white,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 17,
+    fontWeight: '700',
+    color: PALETTE.text,
+  },
+  quickNamesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  miniChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: PALETTE.white,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+  },
+  miniChipActive: {
+    backgroundColor: PALETTE.primary,
+    borderColor: PALETTE.primary,
+  },
+  miniChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: PALETTE.text,
+  },
+  miniChipTextActive: {
+    color: PALETTE.white,
+  },
+  showcaseCard: {
+    width: '100%',
+    backgroundColor: PALETTE.surface,
+    borderRadius: 22,
+    padding: 18,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  tagPill: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: PALETTE.primary,
+    backgroundColor: PALETTE.white,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  metaText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: PALETTE.textMuted,
+  },
+  dishTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: PALETTE.text,
+    marginBottom: 4,
+  },
+  dishSub: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: PALETTE.textMuted,
+    marginBottom: 14,
+  },
+  shuffleBtn: {
+    backgroundColor: PALETTE.white,
+    borderWidth: 1.5,
+    borderColor: PALETTE.primary,
+    borderRadius: 14,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  shuffleBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: PALETTE.primary,
+  },
+  chipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 9,
+    width: '100%',
+  },
+  ingredientChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+    gap: 6,
+  },
+  ingredientChipActive: {
+    backgroundColor: PALETTE.primary,
+    borderColor: PALETTE.primaryDark,
+  },
+  chipEmoji: {
+    fontSize: 15,
+  },
+  ingredientChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: PALETTE.text,
+  },
+  ingredientChipTextActive: {
+    color: PALETTE.white,
+  },
+  matchBanner: {
+    marginTop: 16,
+    width: '100%',
+    padding: 13,
+    borderRadius: 16,
+    backgroundColor: '#EAF4DF',
+    borderWidth: 1,
+    borderColor: '#C5DFAA',
+    alignItems: 'center',
+  },
+  matchBannerText: {
+    fontSize: 13,
+    color: '#345214',
+    fontWeight: '600',
+  },
+  vibeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
+    width: '100%',
+  },
+  vibeCard: {
+    width: '48%',
+    backgroundColor: PALETTE.surface,
+    borderRadius: 18,
+    padding: 13,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+  },
+  vibeCardActive: {
+    backgroundColor: '#FFF0E8',
+    borderColor: PALETTE.primary,
+  },
+  vibeEmoji: {
+    fontSize: 22,
+    marginBottom: 6,
+  },
+  vibeTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: PALETTE.text,
+    marginBottom: 2,
+  },
+  vibeTitleActive: {
+    color: PALETTE.primaryDark,
+  },
+  vibeSub: {
+    fontSize: 11,
+    color: PALETTE.textMuted,
+    lineHeight: 15,
+  },
+  sectionLabel: {
+    alignSelf: 'flex-start',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    color: PALETTE.textMuted,
+    marginBottom: 8,
+  },
+  stackList: {
+    width: '100%',
+    gap: 9,
+  },
+  selectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: PALETTE.surface,
+    borderRadius: 16,
+    padding: 13,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+  },
+  selectRowActive: {
+    backgroundColor: '#FFF0E8',
+    borderColor: PALETTE.primary,
+  },
+  rowEmoji: {
+    fontSize: 22,
+    marginRight: 10,
+  },
+  rowTextWrap: {
+    flex: 1,
+  },
+  rowTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: PALETTE.text,
+  },
+  rowTitleActive: {
+    color: PALETTE.primaryDark,
+  },
+  rowDesc: {
+    fontSize: 12,
+    color: PALETTE.textMuted,
+    marginTop: 2,
+  },
+  radioOuter: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: PALETTE.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOuterActive: {
+    borderColor: PALETTE.primary,
+  },
+  radioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: PALETTE.primary,
+  },
+  budgetRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    width: '100%',
+  },
+  budgetCard: {
+    flex: 1,
+    backgroundColor: PALETTE.surface,
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 8,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+    alignItems: 'center',
+  },
+  budgetCardActive: {
+    backgroundColor: '#FFF0E8',
+    borderColor: PALETTE.primary,
+  },
+  budgetLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: PALETTE.text,
+    textAlign: 'center',
+    marginBottom: 3,
+  },
+  budgetLabelActive: {
+    color: PALETTE.primaryDark,
+  },
+  budgetRange: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: PALETTE.textMuted,
+  },
+  summaryBox: {
+    width: '100%',
+    backgroundColor: PALETTE.surface,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+    gap: 8,
+  },
+  summaryLine: {
+    fontSize: 14,
+    color: PALETTE.textMuted,
+    fontWeight: '600',
+  },
+  notifPresetRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  presetChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+  },
+  presetChipActive: {
+    backgroundColor: PALETTE.primary,
+    borderColor: PALETTE.primary,
+  },
+  presetChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: PALETTE.text,
+  },
+  presetChipTextActive: {
+    color: PALETTE.white,
+  },
+  notifCard: {
+    backgroundColor: PALETTE.surface,
+    borderRadius: 16,
+    padding: 13,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+  },
+  notifCardActive: {
+    backgroundColor: '#FFF0E8',
+    borderColor: PALETTE.primary,
+  },
+  notifTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  notifTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  notifWindowText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: PALETTE.textMuted,
+  },
+  togglePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: PALETTE.surfaceAlt,
+  },
+  togglePillActive: {
+    backgroundColor: PALETTE.herb,
+  },
+  togglePillText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: PALETTE.textMuted,
+  },
+  togglePillTextActive: {
+    color: PALETTE.white,
+  },
+  notifSampleText: {
+    fontSize: 12.5,
+    color: PALETTE.textMuted,
+    fontStyle: 'italic',
+  },
+  featureCard: {
+    width: '100%',
+    backgroundColor: PALETTE.surface,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: PALETTE.border,
+  },
+  featureHeader: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: PALETTE.text,
+    marginBottom: 6,
+  },
+  featureDetail: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: PALETTE.textMuted,
+  },
+  footer: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 20 : 18,
+    backgroundColor: PALETTE.bg,
+  },
+  primaryBtn: {
+    backgroundColor: PALETTE.primary,
+    borderRadius: 16,
+    paddingVertical: 15,
+    alignItems: 'center',
+    shadowColor: PALETTE.primaryDark,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  primaryBtnText: {
+    color: PALETTE.white,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+});
+
+export default OnboardingFlow;

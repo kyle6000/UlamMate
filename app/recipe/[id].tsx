@@ -83,10 +83,19 @@ export default function RecipeDetailScreen() {
 
   // Stop speech when unmounting or changing steps/mode
   const stopSpeech = useCallback(() => {
-    try {
-      Speech.stop();
-    } catch {
-      // ignore
+    if (Platform.OS === 'web') {
+      // Use the Web Speech API directly on web — expo-speech can crash
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {
+        // ignore
+      }
+    } else {
+      try {
+        Speech.stop();
+      } catch {
+        // ignore
+      }
     }
     setIsSpeaking(false);
   }, []);
@@ -248,16 +257,37 @@ export default function RecipeDetailScreen() {
       : `Step ${currentStep.stepNumber}. ${stepInstructionDisplay}`;
 
     setIsSpeaking(true);
-    try {
-      Speech.speak(textToSpeak, {
-        language: 'en-US',
-        rate: 0.95,
-        onDone: () => setIsSpeaking(false),
-        onStopped: () => setIsSpeaking(false),
-        onError: () => setIsSpeaking(false),
-      });
-    } catch {
-      setIsSpeaking(false);
+
+    if (Platform.OS === 'web') {
+      // Use the Web Speech API directly on web to avoid expo-speech crash
+      try {
+        const synth = window.speechSynthesis;
+        if (!synth) {
+          setIsSpeaking(false);
+          return;
+        }
+        synth.cancel();
+        const utterance = new SpeechSynthesisUtterance(textToSpeak);
+        utterance.lang = 'en-US';
+        utterance.rate = 0.95;
+        utterance.onend = () => setIsSpeaking(false);
+        utterance.onerror = () => setIsSpeaking(false);
+        synth.speak(utterance);
+      } catch {
+        setIsSpeaking(false);
+      }
+    } else {
+      try {
+        Speech.speak(textToSpeak, {
+          language: 'en-US',
+          rate: 0.95,
+          onDone: () => setIsSpeaking(false),
+          onStopped: () => setIsSpeaking(false),
+          onError: () => setIsSpeaking(false),
+        });
+      } catch {
+        setIsSpeaking(false);
+      }
     }
   };
 

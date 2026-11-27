@@ -1,26 +1,33 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  Image,
-  StyleSheet,
-  Platform,
-  KeyboardAvoidingView,
-} from 'react-native';
-import { Stack } from 'expo-router';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, StyleSheet, Platform } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { initDatabase, getUserName, saveUserName } from '../src/db';
-import { Colors, Shadows } from '../src/constants/theme';
+import { Colors } from '../src/constants/theme';
+import {
+  OnboardingFlow,
+  OnboardingPreferences,
+} from '../src/components/onboarding/OnboardingFlow';
+import {
+  SpotlightTour,
+  SpotlightTargetKey,
+} from '../src/components/onboarding/SpotlightTour';
+import {
+  SpotlightProvider,
+  useSpotlightTargets,
+} from '../src/context/SpotlightContext';
 
-export default function RootLayout() {
+const ONBOARDING_PREFS_KEY = 'ulammate_onboarding_prefs_v1';
+
+function RootLayoutContent() {
+  const router = useRouter();
+  const spotlightTargets = useSpotlightTargets();
   const [checkingName, setCheckingName] = useState(true);
   const [userName, setUserName] = useState<string | null>(null);
-  const [nameInput, setNameInput] = useState('');
+  const [tourVisible, setTourVisible] = useState(false);
 
   useEffect(() => {
     async function bootstrap() {
@@ -39,9 +46,8 @@ export default function RootLayout() {
     bootstrap();
   }, []);
 
-  const handleSaveName = async () => {
-    const cleaned = nameInput.trim();
-    if (!cleaned) return;
+  const handleOnboardingComplete = async (preferences: OnboardingPreferences) => {
+    const cleaned = preferences.userName.trim() || 'Chef';
     if (Platform.OS !== 'web') {
       try {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -50,61 +56,50 @@ export default function RootLayout() {
       }
     }
     await saveUserName(cleaned);
+    try {
+      await AsyncStorage.setItem(ONBOARDING_PREFS_KEY, JSON.stringify(preferences));
+    } catch {
+      // ignore
+    }
     setUserName(cleaned);
+    setTourVisible(true);
   };
 
+  const handleOnboardingSkip = async () => {
+    await saveUserName('Chef');
+    setUserName('Chef');
+  };
+
+  const handleTourStepFocus = useCallback(
+    (targetKey: SpotlightTargetKey) => {
+      const routeMap: Record<SpotlightTargetKey, string> = {
+        decide: '/(tabs)/decide',
+        pantry: '/(tabs)/pantry',
+        skills: '/(tabs)/basics',
+        favorites: '/(tabs)/saved',
+      };
+      router.navigate(routeMap[targetKey] as any);
+    },
+    [router]
+  );
+
+  const handleTourFinish = useCallback(() => {
+    setTourVisible(false);
+    router.navigate('/(tabs)' as any);
+  }, [router]);
+
   return (
-    <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <View style={styles.outerContainer}>
-        <View style={styles.appContainer}>
-          {checkingName ? (
-            <View style={styles.loadingScreen} />
-          ) : !userName ? (
-            <SafeAreaView style={styles.onboardingSafe} edges={['top', 'bottom']}>
-              <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                style={styles.onboardingContainer}
-              >
-                <View style={[styles.nameCard, Shadows.popover]}>
-                  <Image
-                    source={require('../assets/images/logo.png')}
-                    style={styles.modalLogo}
-                    resizeMode="contain"
-                  />
-                  <Text style={styles.modalTitle}>Welcome to UlamMate!</Text>
-                  <Text style={styles.modalSubtitle}>
-                    Before we step into the kitchen, what should we call you?
-                  </Text>
-
-                  <TextInput
-                    style={styles.nameInput}
-                    placeholder="Enter your first name or nickname..."
-                    placeholderTextColor={Colors.textMuted}
-                    value={nameInput}
-                    onChangeText={setNameInput}
-                    autoFocus
-                    returnKeyType="done"
-                    onSubmitEditing={handleSaveName}
-                    maxLength={30}
-                  />
-
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    onPress={handleSaveName}
-                    disabled={!nameInput.trim()}
-                    style={[
-                      styles.continueBtn,
-                      !nameInput.trim() && styles.continueBtnDisabled,
-                    ]}
-                  >
-                    <Text style={styles.continueBtnText}>Enter My Kusina</Text>
-                    <Ionicons name="arrow-forward" size={18} color={Colors.white} />
-                  </TouchableOpacity>
-                </View>
-              </KeyboardAvoidingView>
-            </SafeAreaView>
-          ) : (
+    <View style={styles.outerContainer}>
+      <View style={styles.appContainer}>
+        {checkingName ? (
+          <View style={styles.loadingScreen} />
+        ) : !userName ? (
+          <OnboardingFlow
+            onComplete={handleOnboardingComplete}
+            onSkip={handleOnboardingSkip}
+          />
+        ) : (
+          <>
             <Stack
               screenOptions={{
                 headerShown: false,
@@ -128,9 +123,28 @@ export default function RootLayout() {
                 }}
               />
             </Stack>
-          )}
-        </View>
+
+            <SpotlightTour
+              visible={tourVisible}
+              targets={spotlightTargets ?? {}}
+              onStepFocus={handleTourStepFocus}
+              onComplete={handleTourFinish}
+              onSkip={handleTourFinish}
+            />
+          </>
+        )}
       </View>
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <SpotlightProvider>
+        <RootLayoutContent />
+      </SpotlightProvider>
     </SafeAreaProvider>
   );
 }
@@ -157,75 +171,5 @@ const styles = StyleSheet.create({
   loadingScreen: {
     flex: 1,
     backgroundColor: Colors.background,
-  },
-  onboardingSafe: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  onboardingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  nameCard: {
-    width: '100%',
-    maxWidth: 380,
-    backgroundColor: Colors.surface,
-    borderRadius: 24,
-    padding: 26,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.borderWarm,
-    gap: 10,
-  },
-  modalLogo: {
-    width: 76,
-    height: 76,
-    marginBottom: 4,
-  },
-  modalTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Colors.textCharcoal,
-    textAlign: 'center',
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 4,
-  },
-  nameInput: {
-    width: '100%',
-    backgroundColor: Colors.surfaceSoft,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.borderWarm,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: Colors.textCharcoal,
-    marginTop: 4,
-  },
-  continueBtn: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primary,
-    borderRadius: 14,
-    paddingVertical: 14,
-    marginTop: 6,
-  },
-  continueBtnDisabled: {
-    opacity: 0.45,
-  },
-  continueBtnText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.white,
   },
 });
