@@ -327,7 +327,7 @@ export const UlamMateAnimatedIcon: React.FC<UlamMateAnimatedIconProps> = ({
               />
             </AnimatedG>
 
-            {/* Stroke/outline layer — no fill so the colored layer shows through */}
+            {/* Stroke/outline layer — identical TSpan structure for exact native & web alignment */}
             <SvgText
               x="256"
               y="430"
@@ -339,7 +339,8 @@ export const UlamMateAnimatedIcon: React.FC<UlamMateAnimatedIconProps> = ({
               strokeWidth={18}
               strokeLinejoin="round"
             >
-              UlamMate
+              <TSpan fill="none">Ulam</TSpan>
+              <TSpan fill="none">Mate</TSpan>
             </SvgText>
             {/* Colored fill layer — cream "Ulam", green "Mate" */}
             <SvgText

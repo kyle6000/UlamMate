@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  Dimensions,
   Easing,
   KeyboardAvoidingView,
   Platform,
@@ -11,12 +10,11 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UlamMateAnimatedIcon } from '../UlamMateAnimatedIcon';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // Session-scoped flag: once the splash is dismissed by tapping, it cannot be
 // triggered again until the user fully closes and reopens the app.
@@ -170,10 +168,11 @@ const BUDGET_OPTIONS: { id: BudgetTier; label: string; range: string }[] = [
 const CONFETTI_COLORS = ['#D95D39', '#7CA843', '#D99B38', '#F2A65A', '#E67B6A'];
 
 const ConfettiBurst: React.FC = () => {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [pieces] = useState(() =>
     Array.from({ length: 18 }, (_, idx) => ({
       anim: new Animated.Value(0),
-      left: SCREEN_WIDTH * 0.1 + ((idx * 43) % (SCREEN_WIDTH * 0.8)),
+      leftRatio: 0.1 + (((idx * 43) % 80) / 100),
       drift: (idx % 2 === 0 ? 1 : -1) * (18 + (idx % 4) * 10),
       color: CONFETTI_COLORS[idx % CONFETTI_COLORS.length],
       size: 7 + (idx % 3) * 3,
@@ -201,7 +200,7 @@ const ConfettiBurst: React.FC = () => {
       {pieces.map((p, idx) => {
         const translateY = p.anim.interpolate({
           inputRange: [0, 1],
-          outputRange: [-20, SCREEN_HEIGHT * 0.55],
+          outputRange: [-20, windowHeight * 0.55],
         });
         const translateX = p.anim.interpolate({
           inputRange: [0, 1],
@@ -222,7 +221,7 @@ const ConfettiBurst: React.FC = () => {
             style={{
               position: 'absolute',
               top: 40,
-              left: p.left,
+              left: windowWidth * p.leftRatio,
               width: p.size,
               height: p.size * 0.65,
               borderRadius: 2,
@@ -242,6 +241,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   onComplete,
   onSkip,
 }) => {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isCompactHeight = windowHeight < 700;
+  const isNarrow = windowWidth < 360;
+
+  const splashMascotSize = Math.round(Math.min(255, windowWidth * 0.64, windowHeight * 0.34));
+  const heroMascotSize = Math.round(Math.min(220, windowWidth * 0.56, windowHeight * 0.29));
+  const stepMascotSize = isCompactHeight ? 104 : 130;
+  const compactMascotSize = isCompactHeight ? 94 : 118;
+
   // Show animated splash once per app launch until the user taps anywhere
   const [showSplash, setShowSplash] = useState<boolean>(() => !splashDismissedThisSession);
   const [step, setStep] = useState<number>(1);
@@ -263,9 +271,19 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const [splashProgress] = useState(() => new Animated.Value(0));
   const isDismissingSplash = useRef(false);
 
-  // Step transition animation values
+  // Step transition & smooth progress bar animation values
   const [fadeAnim] = useState(() => new Animated.Value(1));
   const [slideAnim] = useState(() => new Animated.Value(0));
+  const [progressAnim] = useState(() => new Animated.Value(1 / TOTAL_STEPS));
+
+  useEffect(() => {
+    Animated.timing(progressAnim, {
+      toValue: step / TOTAL_STEPS,
+      duration: 280,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [step, progressAnim]);
 
   const displayName = nameInput.trim() || 'Chef';
 
@@ -407,7 +425,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
               },
             ]}
           >
-            <UlamMateAnimatedIcon size={255} variant="full" />
+            <UlamMateAnimatedIcon size={splashMascotSize} variant="full" />
             <View style={styles.splashLoaderTrack}>
               <Animated.View style={[styles.splashLoaderFill, { width: loaderWidth }]} />
             </View>
@@ -426,8 +444,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       case 1:
         return (
           <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={225} variant="full" style={styles.mascotSpacing} />
-            <Text style={styles.heroTitle}>
+            <UlamMateAnimatedIcon size={heroMascotSize} variant="full" style={styles.mascotSpacing} />
+            <Text style={[styles.heroTitle, isNarrow && { fontSize: 24, lineHeight: 31 }]}>
               “Anong Ulam?”{'\n'}
               <Text style={styles.accentText}>Solved in Seconds.</Text>
             </Text>
@@ -441,8 +459,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       case 2:
         return (
           <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={130} variant="mascot" />
-            <Text style={styles.stepTitle}>What should we call you, Chef?</Text>
+            <UlamMateAnimatedIcon size={stepMascotSize} variant="mascot" />
+            <Text style={[styles.stepTitle, isNarrow && { fontSize: 20, lineHeight: 26 }]}>
+              What should we call you, Chef?
+            </Text>
             <Text style={styles.bodyCopy}>
               Before we step into the kitchen, enter your first name or nickname to personalize your
               Kusina dashboard.
@@ -489,7 +509,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         const currentSample = dishes[demoSpinIndex % dishes.length];
         return (
           <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={135} variant="mascot" />
+            <UlamMateAnimatedIcon size={stepMascotSize} variant="mascot" />
             <Text style={styles.stepTitle}>Time-Smart Ulam Picker</Text>
             <Text style={styles.bodyCopy}>
               {timeContext.greeting}, {displayName}! Tap shuffle to preview{' '}
@@ -524,7 +544,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       case 4:
         return (
           <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={130} variant="mascot" />
+            <UlamMateAnimatedIcon size={stepMascotSize} variant="mascot" />
             <Text style={styles.stepTitle}>Cook With What You Have</Text>
             <Text style={styles.bodyCopy}>
               Check off ingredients in your Pantry—UlamMate ranks Filipino recipes you can cook right
@@ -567,7 +587,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       case 5:
         return (
           <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={120} variant="mascot" />
+            <UlamMateAnimatedIcon size={compactMascotSize} variant="mascot" />
             <Text style={styles.stepTitle}>Pick Your Kusina Vibes</Text>
             <Text style={styles.bodyCopy}>
               Select the styles of ulam you love most. You can explore every category anytime.
@@ -598,7 +618,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       case 6:
         return (
           <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={120} variant="mascot" />
+            <UlamMateAnimatedIcon size={compactMascotSize} variant="mascot" />
             <Text style={styles.stepTitle}>Skill & Budget Comfort</Text>
             <Text style={styles.bodyCopy}>
               UlamMate lets you filter every recipe by cooking skill and typical palengke budget.
@@ -656,7 +676,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         return (
           <View style={styles.centerBlock}>
             <ConfettiBurst />
-            <UlamMateAnimatedIcon size={160} variant="mascot" />
+            <UlamMateAnimatedIcon size={isCompactHeight ? 128 : 152} variant="mascot" />
             <View style={[styles.pillBadge, { backgroundColor: '#EAF4DF', borderColor: '#C5DFAA' }]}>
               <Text style={[styles.pillBadgeText, { color: '#4E7521' }]}>
                 KUSINA PROFILE READY
@@ -691,7 +711,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       case 8:
         return (
           <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={120} variant="mascot" />
+            <UlamMateAnimatedIcon size={compactMascotSize} variant="mascot" />
             <Text style={styles.stepTitle}>Daily Kusina Dish Picks</Text>
             <Text style={styles.bodyCopy}>
               See automatic dish suggestions on your Kusina home screen for Morning, Afternoon, and
@@ -804,7 +824,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       case 9:
         return (
           <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={135} variant="mascot" />
+            <UlamMateAnimatedIcon size={stepMascotSize} variant="mascot" />
             <Text style={styles.stepTitle}>Built-In Kusina Helpers</Text>
             <Text style={styles.bodyCopy}>
               Even when you’re missing an ingredient mid-cook, UlamMate keeps your dish on track.
@@ -833,8 +853,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       default:
         return (
           <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={215} variant="full" style={styles.mascotSpacing} />
-            <Text style={styles.heroTitle}>
+            <UlamMateAnimatedIcon size={heroMascotSize} variant="full" style={styles.mascotSpacing} />
+            <Text style={[styles.heroTitle, isNarrow && { fontSize: 24, lineHeight: 31 }]}>
               {timeContext.greeting},{'\n'}
               <Text style={styles.accentText}>{displayName}!</Text>
             </Text>
@@ -847,7 +867,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     }
   };
 
-  const progressPercent = (step / TOTAL_STEPS) * 100;
+  const progressWidth = progressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+  });
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -880,7 +903,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           </View>
 
           <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
+            <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
           </View>
         </View>
 

@@ -1,16 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Animated,
-  Dimensions,
   Easing,
   Modal,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export type SpotlightTargetKey = 'decide' | 'pantry' | 'skills' | 'favorites';
 
@@ -84,11 +82,13 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
   onComplete,
   onSkip,
 }) => {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [rect, setRect] = useState<SpotlightRect | null>(null);
 
   const [pulseAnim] = useState(() => new Animated.Value(0));
   const [cardFade] = useState(() => new Animated.Value(0));
+  const [cardSlide] = useState(() => new Animated.Value(10));
 
   const currentStep = TOUR_STEPS[stepIndex];
 
@@ -125,11 +125,17 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
     if (targetRef?.current && typeof targetRef.current.measureInWindow === 'function') {
       targetRef.current.measureInWindow((x: number, y: number, width: number, height: number) => {
         if (width > 0 && height > 0) {
+          // Keep horizontal padding symmetric around the tab's center so the ring stays centered
+          const padX = Math.min(PADDING, Math.max(2, x - 2), Math.max(2, windowWidth - (x + width) - 2));
+          const ringX = x - padX;
+          const ringW = width + padX * 2;
+          const ringY = Math.max(2, y - PADDING);
+          const ringH = Math.min(windowHeight - ringY - 2, height + PADDING * 2);
           setRect({
-            x: Math.max(4, x - PADDING),
-            y: Math.max(4, y - PADDING),
-            width: Math.min(SCREEN_WIDTH - 8, width + PADDING * 2),
-            height: height + PADDING * 2,
+            x: ringX,
+            y: ringY,
+            width: ringW,
+            height: ringH,
           });
         } else {
           setRect(null);
@@ -138,26 +144,45 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
     } else {
       setRect(null);
     }
-  }, [currentStep.key, targets]);
+  }, [currentStep.key, targets, windowHeight, windowWidth]);
 
   useEffect(() => {
     if (!visible) return;
 
     onStepFocus?.(currentStep.key);
     cardFade.setValue(0);
+    cardSlide.setValue(10);
 
-    const timer = setTimeout(() => {
+    const timer1 = setTimeout(() => {
+      requestAnimationFrame(() => {
+        measureCurrentTarget();
+      });
+      Animated.parallel([
+        Animated.timing(cardFade, {
+          toValue: 1,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(cardSlide, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, 110);
+
+    // Secondary re-measure after tab transition settles on slower devices
+    const timer2 = setTimeout(() => {
       measureCurrentTarget();
-      Animated.timing(cardFade, {
-        toValue: 1,
-        duration: 220,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    }, 90);
+    }, 280);
 
-    return () => clearTimeout(timer);
-  }, [visible, stepIndex, currentStep.key, measureCurrentTarget, onStepFocus, cardFade]);
+    return () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+    };
+  }, [visible, stepIndex, currentStep.key, measureCurrentTarget, onStepFocus, cardFade, cardSlide]);
 
   if (!visible) return null;
 
@@ -185,15 +210,23 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
 
   const ringScale = pulseAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.05],
+    outputRange: [1, 1.04],
   });
 
-  const isTargetInLowerHalf = rect ? rect.y > SCREEN_HEIGHT * 0.52 : false;
+  const isTargetInLowerHalf = rect ? rect.y > windowHeight * 0.5 : false;
   const tooltipPositionStyle = rect
     ? isTargetInLowerHalf
-      ? { bottom: Math.max(24, SCREEN_HEIGHT - rect.y + 16) }
-      : { top: Math.min(SCREEN_HEIGHT - 250, rect.y + rect.height + 16) }
-    : { top: SCREEN_HEIGHT * 0.34 };
+      ? { bottom: Math.max(20, windowHeight - rect.y + 14) }
+      : { top: Math.min(windowHeight - 250, rect.y + rect.height + 14) }
+    : { top: windowHeight * 0.32 };
+
+  const cardMaxWidth = Math.min(420, windowWidth - 32);
+  const cardLeftEdge = (windowWidth - cardMaxWidth) / 2;
+  const targetCenterX = rect ? rect.x + rect.width / 2 : windowWidth / 2;
+  const pointerLeftInCard = Math.max(
+    22,
+    Math.min(cardMaxWidth - 36, targetCenterX - cardLeftEdge - 7)
+  );
 
   return (
     <Modal
@@ -266,61 +299,74 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
           <View style={[styles.mask, StyleSheet.absoluteFill]} />
         )}
 
-        {/* Floating Coach-Mark Tooltip Card */}
-        <Animated.View
-          style={[
-            styles.tooltipCard,
-            tooltipPositionStyle,
-            { opacity: cardFade },
-          ]}
-        >
-          <View style={styles.tooltipHeader}>
-            <View style={styles.badgePill}>
-              <Text style={styles.badgeText}>{currentStep.badge}</Text>
-            </View>
-            <TouchableOpacity onPress={handleSkip} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={styles.skipLabel}>Skip Tour</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.titleRow}>
-            <Text style={styles.stepEmoji}>{currentStep.emoji}</Text>
-            <Text style={styles.title}>{currentStep.title}</Text>
-          </View>
-
-          <Text style={styles.description}>{currentStep.description}</Text>
-
-          <View style={styles.footerRow}>
-            <View style={styles.dotsRow}>
-              {TOUR_STEPS.map((s, idx) => (
-                <View
-                  key={s.key}
-                  style={[
-                    styles.dot,
-                    idx === stepIndex && styles.dotActive,
-                  ]}
-                />
-              ))}
-            </View>
-
-            <View style={styles.btnGroup}>
-              {stepIndex > 0 && (
-                <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-                  <Text style={styles.backBtnText}>Back</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                onPress={handleNext}
-                style={styles.nextBtn}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.nextBtnText}>
-                  {stepIndex === TOUR_STEPS.length - 1 ? 'Start Cooking!' : 'Next →'}
-                </Text>
+        {/* Centered & Responsive Floating Coach-Mark Tooltip Card */}
+        <View pointerEvents="box-none" style={[styles.tooltipWrapper, tooltipPositionStyle]}>
+          <Animated.View
+            style={[
+              styles.tooltipCard,
+              {
+                maxWidth: cardMaxWidth,
+                opacity: cardFade,
+                transform: [{ translateY: cardSlide }],
+              },
+            ]}
+          >
+            <View style={styles.tooltipHeader}>
+              <View style={styles.badgePill}>
+                <Text style={styles.badgeText}>{currentStep.badge}</Text>
+              </View>
+              <TouchableOpacity onPress={handleSkip} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Text style={styles.skipLabel}>Skip Tour</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </Animated.View>
+
+            <View style={styles.titleRow}>
+              <Text style={styles.stepEmoji}>{currentStep.emoji}</Text>
+              <Text style={styles.title}>{currentStep.title}</Text>
+            </View>
+
+            <Text style={styles.description}>{currentStep.description}</Text>
+
+            <View style={styles.footerRow}>
+              <View style={styles.dotsRow}>
+                {TOUR_STEPS.map((s, idx) => (
+                  <View
+                    key={s.key}
+                    style={[
+                      styles.dot,
+                      idx === stepIndex && styles.dotActive,
+                    ]}
+                  />
+                ))}
+              </View>
+
+              <View style={styles.btnGroup}>
+                {stepIndex > 0 && (
+                  <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
+                    <Text style={styles.backBtnText}>Back</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  onPress={handleNext}
+                  style={styles.nextBtn}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.nextBtnText}>
+                    {stepIndex === TOUR_STEPS.length - 1 ? 'Start Cooking!' : 'Next →'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Downward pointer aligned to the highlighted navigation tab */}
+            {rect && isTargetInLowerHalf && (
+              <View
+                pointerEvents="none"
+                style={[styles.pointerDown, { left: pointerLeftInCard }]}
+              />
+            )}
+          </Animated.View>
+        </View>
       </View>
     </Modal>
   );
@@ -341,10 +387,14 @@ const styles = StyleSheet.create({
     borderColor: '#D95D39',
     backgroundColor: 'transparent',
   },
-  tooltipCard: {
+  tooltipWrapper: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: 16,
+    right: 16,
+    alignItems: 'center',
+  },
+  tooltipCard: {
+    width: '100%',
     backgroundColor: '#FFFDF8',
     borderRadius: 22,
     padding: 18,
@@ -355,6 +405,17 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 18,
     elevation: 10,
+  },
+  pointerDown: {
+    position: 'absolute',
+    bottom: -8,
+    width: 14,
+    height: 14,
+    backgroundColor: '#FFFDF8',
+    borderRightWidth: 1.5,
+    borderBottomWidth: 1.5,
+    borderColor: '#EFE4D6',
+    transform: [{ rotate: '45deg' }],
   },
   tooltipHeader: {
     flexDirection: 'row',
@@ -403,6 +464,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 10,
   },
   dotsRow: {
     flexDirection: 'row',

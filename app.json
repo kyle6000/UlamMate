@@ -16,7 +16,7 @@
                                  "versionCode":  2,
                                  "adaptiveIcon":  {
                                                       "foregroundImage":  "./assets/android-icon-foreground.png",
-                                                      "backgroundColor":  "#D95D39"
+                                                      "backgroundColor":  "#FBEFC9"
                                                   },
                                  "predictiveBackGestureEnabled":  false
                              },
@@ -37,10 +37,7 @@
                                  [
                                      "expo-splash-screen",
                                      {
-                                         "image":  "./assets/splash-icon.png",
-                                         "imageWidth":  200,
-                                         "resizeMode":  "contain",
-                                         "backgroundColor":  "#D95D39"
+                                         "backgroundColor":  "#FFFDF8"
                                      }
                                  ],
                                  "expo-audio",
