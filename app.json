@@ -1,60 +1,60 @@
-{
-  "expo": {
-    "name": "UlamMate",
-    "slug": "ulammate",
-    "owner": "isoldexyz-team",
-    "scheme": "ulammate",
-    "version": "1.0.2",
-    "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true
-    },
-    "android": {
-      "package": "com.ulammate.app",
-      "versionCode": 2,
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundColor": "#D95D39"
-      },
-      "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "bundler": "metro",
-      "favicon": "./assets/favicon.png"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/5f38b3f7-36d4-4aed-9737-c208ebf408ff"
-    },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
-    "plugins": [
-      "expo-router",
-      "expo-sqlite",
-      "expo-font",
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
-          "backgroundColor": "#D95D39"
-        }
-      ],
-      "expo-audio",
-      "expo-asset"
-    ],
-    "extra": {
-      "router": {
-        "asyncRoutes": {
-          "web": true
-        }
-      },
-      "eas": {
-        "projectId": "5f38b3f7-36d4-4aed-9737-c208ebf408ff"
-      }
-    }
-  }
+﻿{
+    "expo":  {
+                 "name":  "UlamMate",
+                 "slug":  "ulammate",
+                 "owner":  "isoldexyzs-team",
+                 "scheme":  "ulammate",
+                 "version":  "1.0.2",
+                 "orientation":  "portrait",
+                 "icon":  "./assets/icon.png",
+                 "userInterfaceStyle":  "light",
+                 "ios":  {
+                             "supportsTablet":  true
+                         },
+                 "android":  {
+                                 "package":  "com.ulammate.app",
+                                 "versionCode":  2,
+                                 "adaptiveIcon":  {
+                                                      "foregroundImage":  "./assets/android-icon-foreground.png",
+                                                      "backgroundColor":  "#D95D39"
+                                                  },
+                                 "predictiveBackGestureEnabled":  false
+                             },
+                 "web":  {
+                             "bundler":  "metro",
+                             "favicon":  "./assets/favicon.png"
+                         },
+                 "updates":  {
+                                 "url":  "https://u.expo.dev/5f38b3f7-36d4-4aed-9737-c208ebf408ff"
+                             },
+                 "runtimeVersion":  {
+                                        "policy":  "appVersion"
+                                    },
+                 "plugins":  [
+                                 "expo-router",
+                                 "expo-sqlite",
+                                 "expo-font",
+                                 [
+                                     "expo-splash-screen",
+                                     {
+                                         "image":  "./assets/splash-icon.png",
+                                         "imageWidth":  200,
+                                         "resizeMode":  "contain",
+                                         "backgroundColor":  "#D95D39"
+                                     }
+                                 ],
+                                 "expo-audio",
+                                 "expo-asset"
+                             ],
+                 "extra":  {
+                               "router":  {
+                                              "asyncRoutes":  {
+                                                                  "web":  true
+                                                              }
+                                          },
+                               "eas":  {
+                                           "projectId":  "5f38b3f7-36d4-4aed-9737-c208ebf408ff"
+                                       }
+                           }
+             }
 }
