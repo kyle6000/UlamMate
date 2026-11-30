@@ -5,13 +5,28 @@ export interface SpeakCallbacks {
   onError?: () => void;
 }
 
-const MAX_TTS_LENGTH = 3500;
+const DEFAULT_MAX_TTS_LENGTH = 3500;
+
+function getSafeMaxLength(): number {
+  try {
+    const nativeMax = Speech.maxSpeechInputLength;
+    if (typeof nativeMax === 'number' && nativeMax > 0) {
+      return Math.min(DEFAULT_MAX_TTS_LENGTH, nativeMax);
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_MAX_TTS_LENGTH;
+}
 
 export async function stopSpeaking(): Promise<void> {
   try {
-    if (Speech && typeof Speech.stop === 'function') {
-      await Promise.resolve(Speech.stop());
+    if (!Speech || typeof Speech.stop !== 'function') return;
+    if (typeof Speech.isSpeakingAsync === 'function') {
+      const speaking = await Speech.isSpeakingAsync();
+      if (!speaking) return;
     }
+    await Promise.resolve(Speech.stop());
   } catch {
     // Ignore native TTS stop errors
   }
@@ -27,9 +42,10 @@ export async function speakText(
     return false;
   }
 
+  const maxLen = getSafeMaxLength();
   const safeText =
-    cleaned.length > MAX_TTS_LENGTH
-      ? `${cleaned.slice(0, MAX_TTS_LENGTH)}...`
+    cleaned.length > maxLen
+      ? `${cleaned.slice(0, Math.max(100, maxLen - 3))}...`
       : cleaned;
 
   try {
@@ -41,6 +57,7 @@ export async function speakText(
     await stopSpeaking();
 
     Speech.speak(safeText, {
+      language: 'en-US',
       rate: 0.95,
       pitch: 1.0,
       onDone: () => callbacks?.onDone?.(),

@@ -237,26 +237,36 @@ export default function RecipeDetailScreen() {
   );
 
   const handleToggleSpeech = async () => {
-    if (isSpeaking) {
-      stopSpeech();
-      return;
-    }
-    if (!currentStep) {
-      setIsSpeaking(false);
-      return;
-    }
+    try {
+      if (isSpeaking) {
+        stopSpeech();
+        return;
+      }
+      if (!currentStep) {
+        setIsSpeaking(false);
+        return;
+      }
 
-    const textToSpeak = stepSensoryDisplay
-      ? `Step ${currentStep.stepNumber}. ${stepInstructionDisplay}. What to look for: ${stepSensoryDisplay}`
-      : `Step ${currentStep.stepNumber}. ${stepInstructionDisplay}`;
+      const textToSpeak = stepSensoryDisplay
+        ? `Step ${currentStep.stepNumber}. ${stepInstructionDisplay}. What to look for: ${stepSensoryDisplay}`
+        : `Step ${currentStep.stepNumber}. ${stepInstructionDisplay}`;
 
-    setIsSpeaking(true);
-    const started = await speakText(textToSpeak, {
-      onDone: () => setIsSpeaking(false),
-      onError: () => setIsSpeaking(false),
-    });
-    if (!started) {
+      setIsSpeaking(true);
+      const started = await speakText(textToSpeak, {
+        onDone: () => setIsSpeaking(false),
+        onError: () => setIsSpeaking(false),
+      });
+      if (!started) {
+        setIsSpeaking(false);
+      }
+    } catch {
       setIsSpeaking(false);
+      if (Platform.OS !== 'web') {
+        Alert.alert(
+          'Read Aloud Unavailable',
+          'Text-to-speech could not start on this device. Please check your Android Text-to-Speech settings.'
+        );
+      }
     }
   };
 
