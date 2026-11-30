@@ -147,9 +147,9 @@ export const DecideModal: React.FC<DecideModalProps> = ({
                 { backgroundColor: recipe.accentColor + '20' },
               ]}
             >
-              {getRecipeImage(recipe.id) ? (
+              {getRecipeImage(recipe.id, recipe.imageUri) ? (
                 <Image
-                  source={getRecipeImage(recipe.id)!}
+                  source={getRecipeImage(recipe.id, recipe.imageUri)!}
                   style={styles.dishImage}
                   resizeMode="cover"
                 />

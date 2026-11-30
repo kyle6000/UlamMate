@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
+import * as Updates from 'expo-updates';
 import { initDatabase, getUserName, saveUserName } from '../src/db';
 import { Colors } from '../src/constants/theme';
 import {
@@ -19,8 +20,13 @@ import {
   SpotlightProvider,
   useSpotlightTargets,
 } from '../src/context/SpotlightContext';
+import {
+  configureNotificationHandler,
+  ensureAndroidNotificationChannel,
+} from '../src/utils/notifications';
 
 const ONBOARDING_PREFS_KEY = 'ulammate_onboarding_prefs_v1';
+const ROOT_BG = '#FFFDF9';
 
 function RootLayoutContent() {
   const router = useRouter();
@@ -30,7 +36,27 @@ function RootLayoutContent() {
   const [tourVisible, setTourVisible] = useState(false);
 
   useEffect(() => {
+    // Configure foreground notification handler as early as possible
+    if (Platform.OS !== 'web') {
+      configureNotificationHandler();
+      ensureAndroidNotificationChannel().catch(() => {});
+    }
+
     async function bootstrap() {
+      // OTA update check in production builds
+      if (!__DEV__ && Platform.OS !== 'web') {
+        try {
+          const update = await Updates.checkForUpdateAsync();
+          if (update.isAvailable) {
+            await Updates.fetchUpdateAsync();
+            await Updates.reloadAsync();
+            return; // reloadAsync() restarts the JS bundle; nothing below runs
+          }
+        } catch {
+          // Offline or error – fall through to cached bundle
+        }
+      }
+
       try {
         await initDatabase();
         const saved = await getUserName();
@@ -75,7 +101,7 @@ function RootLayoutContent() {
       const routeMap: Record<SpotlightTargetKey, string> = {
         decide: '/(tabs)/decide',
         pantry: '/(tabs)/pantry',
-        skills: '/(tabs)/basics',
+        skills: '/(tabs)/log-dish',
         favorites: '/(tabs)/saved',
       };
       router.navigate(routeMap[targetKey] as any);
@@ -104,7 +130,8 @@ function RootLayoutContent() {
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: Colors.background },
-                animation: 'slide_from_right',
+                animation: 'fade',
+                animationDuration: 250,
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -113,6 +140,8 @@ function RootLayoutContent() {
                 options={{
                   headerShown: false,
                   presentation: 'card',
+                  animation: 'fade',
+                  animationDuration: 220,
                 }}
               />
               <Stack.Screen
@@ -120,6 +149,7 @@ function RootLayoutContent() {
                 options={{
                   headerShown: false,
                   presentation: 'card',
+                  animation: 'slide_from_right',
                 }}
               />
             </Stack>
@@ -161,7 +191,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     maxWidth: 600,
-    backgroundColor: Colors.background,
+    backgroundColor: ROOT_BG,
     ...(Platform.OS === 'web'
       ? {
           boxShadow: '0 4px 24px rgba(40, 30, 20, 0.08)',
@@ -170,6 +200,6 @@ const styles = StyleSheet.create({
   },
   loadingScreen: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: ROOT_BG,
   },
 });

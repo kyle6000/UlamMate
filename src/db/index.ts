@@ -14,6 +14,7 @@ const STORAGE_KEYS = {
   COOKING_HISTORY: 'ulammate_cooking_history_v1',
   PANTRY_ITEMS: 'ulammate_pantry_items_v1',
   CUSTOM_PANTRY_ITEMS: 'ulammate_custom_pantry_v1',
+  CUSTOM_RECIPES: 'ulammate_custom_recipes_v1',
   USER_NAME: 'ulammate_user_name_v1',
   SCHEMA_VERSION: 'ulammate_schema_v1',
 };
@@ -156,30 +157,124 @@ export async function initDatabase(): Promise<void> {
 }
 
 /**
- * Returns all 15 authentic recipes
+ * Custom User-Logged Recipes (stored in AsyncStorage and merged into Decide)
+ */
+export async function getCustomRecipes(): Promise<Recipe[]> {
+  try {
+    const json = await AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_RECIPES);
+    return json ? (JSON.parse(json) as Recipe[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCustomRecipe(recipe: Recipe): Promise<void> {
+  const existing = await getCustomRecipes();
+  const filtered = existing.filter((r) => r.id !== recipe.id);
+  await AsyncStorage.setItem(
+    STORAGE_KEYS.CUSTOM_RECIPES,
+    JSON.stringify([recipe, ...filtered])
+  );
+}
+
+export async function deleteCustomRecipe(id: string): Promise<void> {
+  const existing = await getCustomRecipes();
+  const filtered = existing.filter((r) => r.id !== id);
+  await AsyncStorage.setItem(
+    STORAGE_KEYS.CUSTOM_RECIPES,
+    JSON.stringify(filtered)
+  );
+}
+
+/**
+ * Adds user-entered ingredient names to Custom Pantry Items (if not already
+ * in the built-in catalog or custom list) and marks them selected in Pantry.
+ */
+export async function addCustomIngredientsToPantry(
+  ingredientNames: string[]
+): Promise<PantryItem[]> {
+  const cleaned = ingredientNames
+    .map((n) => n.trim())
+    .filter((n) => n.length > 0);
+  if (cleaned.length === 0) return [];
+
+  const catalog = getPantryCatalog();
+  const builtInItems = catalog.flatMap((c) => c.items);
+  const existingCustom = await getCustomPantryItems();
+  const selectedIds = await getUserPantryItemIds();
+
+  const nextCustom = [...existingCustom];
+  const nextSelected = new Set(selectedIds);
+  const addedItems: PantryItem[] = [];
+
+  for (const name of cleaned) {
+    const lower = name.toLowerCase();
+    const builtInMatch = builtInItems.find(
+      (item) => item.name.toLowerCase() === lower || item.id.toLowerCase() === lower
+    );
+    if (builtInMatch) {
+      nextSelected.add(builtInMatch.id);
+      continue;
+    }
+
+    const customMatch = nextCustom.find(
+      (item) => item.name.toLowerCase() === lower
+    );
+    if (customMatch) {
+      nextSelected.add(customMatch.id);
+      continue;
+    }
+
+    const slug = lower.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    const newItem: PantryItem = {
+      id: `custom_${slug}_${Date.now().toString(36)}`,
+      name,
+      icon: 'nutrition-outline',
+      unit: 'pcs',
+      defaultAmount: '1',
+      category: 'Aromatics & Staples',
+      isCustom: true,
+    };
+    nextCustom.push(newItem);
+    nextSelected.add(newItem.id);
+    addedItems.push(newItem);
+  }
+
+  await saveCustomPantryItems(nextCustom);
+  await saveUserPantryItemIds(Array.from(nextSelected));
+  return addedItems;
+}
+
+/**
+ * Returns all built-in + custom user recipes
  */
 export async function getAllRecipes(): Promise<Recipe[]> {
   await initDatabase();
+  const custom = await getCustomRecipes();
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
       const rows = sqliteDb.getAllSync('SELECT dataJson FROM recipes') as { dataJson: string }[];
       if (rows && rows.length > 0) {
-        return rows.map((r) => JSON.parse(r.dataJson));
+        const builtIn = rows.map((r) => JSON.parse(r.dataJson) as Recipe);
+        return [...custom, ...builtIn];
       }
     } catch (e) {
       console.warn('SQLite query fallback:', e);
     }
   }
 
-  return recipesData.recipes as unknown as Recipe[];
+  return [...custom, ...(recipesData.recipes as unknown as Recipe[])];
 }
 
 /**
- * Returns a recipe by its ID
+ * Returns a recipe by its ID (checks custom recipes first, then built-in)
  */
 export async function getRecipeById(id: string): Promise<Recipe | null> {
   await initDatabase();
+  const custom = await getCustomRecipes();
+  const customFound = custom.find((r) => r.id === id);
+  if (customFound) return customFound;
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {

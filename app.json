@@ -1,59 +1,74 @@
 ﻿{
-    "expo":  {
-                 "name":  "UlamMate",
-                 "slug":  "ulammate",
-                 "owner":  "isoldexyzs-team",
-                 "scheme":  "ulammate",
-                 "version":  "1.0.2",
-                 "orientation":  "portrait",
-                 "icon":  "./assets/icon.png",
-                 "userInterfaceStyle":  "light",
-                 "ios":  {
-                             "supportsTablet":  true
+    "expo": {
+                 "name": "UlamMate",
+                 "slug": "ulammate",
+                 "owner": "isoldexyzs-team",
+                 "scheme": "ulammate",
+                 "version": "1.1.0",
+                 "orientation": "portrait",
+                 "icon": "./assets/icon.png",
+                 "userInterfaceStyle": "light",
+                 "backgroundColor": "#FFFDF9",
+                 "ios": {
+                             "supportsTablet": true
                          },
-                 "android":  {
-                                 "package":  "com.ulammate.app",
-                                 "versionCode":  2,
-                                 "adaptiveIcon":  {
-                                                      "foregroundImage":  "./assets/android-icon-foreground.png",
-                                                      "backgroundColor":  "#FBEFC9"
+                 "android": {
+                                 "package": "com.ulammate.app",
+                                 "versionCode": 3,
+                                 "backgroundColor": "#FFFDF9",
+                                 "adaptiveIcon": {
+                                                      "foregroundImage": "./assets/android-icon-foreground.png",
+                                                      "backgroundColor": "#FBEFC9"
                                                   },
-                                 "predictiveBackGestureEnabled":  false
+                                 "predictiveBackGestureEnabled": false,
+                                 "permissions": [
+                                     "android.permission.POST_NOTIFICATIONS",
+                                     "android.permission.RECEIVE_BOOT_COMPLETED",
+                                     "android.permission.SCHEDULE_EXACT_ALARM"
+                                 ]
                              },
-                 "web":  {
-                             "bundler":  "metro",
-                             "favicon":  "./assets/favicon.png"
+                 "web": {
+                             "bundler": "metro",
+                             "favicon": "./assets/favicon.png"
                          },
-                 "updates":  {
-                                 "url":  "https://u.expo.dev/5f38b3f7-36d4-4aed-9737-c208ebf408ff"
+                 "updates": {
+                                 "url": "https://u.expo.dev/5f38b3f7-36d4-4aed-9737-c208ebf408ff"
                              },
-                 "runtimeVersion":  {
-                                        "policy":  "appVersion"
-                                    },
-                 "plugins":  [
+                 "runtimeVersion": "1.1.0",
+                 "plugins": [
                                  "expo-router",
                                  "expo-sqlite",
                                  "expo-font",
                                  [
                                      "expo-splash-screen",
                                      {
-                                         "image":  "./assets/icon.png",
-                                         "imageWidth":  200,
-                                         "resizeMode":  "contain",
-                                         "backgroundColor":  "#FBEFC9"
+                                         "image": "./assets/icon.png",
+                                         "imageWidth": 200,
+                                         "resizeMode": "contain",
+                                         "backgroundColor": "#FFFDF9"
                                      }
                                  ],
                                  "expo-audio",
-                                 "expo-asset"
+                                 "expo-asset",
+                                 "expo-image-picker",
+                                 [
+                                     "expo-notifications",
+                                     {
+                                         "icon": "./assets/android-icon-monochrome.png",
+                                         "color": "#C8502E",
+                                         "defaultChannel": "meal-reminders",
+                                         "sounds": []
+                                     }
+                                 ]
                              ],
-                 "extra":  {
-                               "router":  {
-                                              "asyncRoutes":  {
-                                                                  "web":  true
+                 "extra": {
+                               "router": {
+                                              "asyncRoutes": {
+                                                                  "web": true
                                                               }
                                           },
-                               "eas":  {
-                                           "projectId":  "5f38b3f7-36d4-4aed-9737-c208ebf408ff"
+                               "eas": {
+                                           "projectId": "5f38b3f7-36d4-4aed-9737-c208ebf408ff"
                                        }
                            }
              }

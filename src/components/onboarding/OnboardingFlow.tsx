@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Easing,
   KeyboardAvoidingView,
@@ -16,6 +17,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UlamMateAnimatedIcon } from '../UlamMateAnimatedIcon';
 import { useResponsive } from '../../hooks/useResponsive';
+import {
+  enableMealNotifications,
+  disableMealNotifications,
+  configureNotificationHandler,
+} from '../../utils/notifications';
 
 // Session-scoped flag: once the splash is dismissed by tapping, it cannot be
 // triggered again until the user fully closes and reopens the app.
@@ -270,6 +276,16 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   });
   const [demoSpinIndex, setDemoSpinIndex] = useState<number>(0);
 
+  // Native notification state
+  const [notifRequestState, setNotifRequestState] = useState<'idle' | 'requesting' | 'granted' | 'denied'>('idle');
+
+  // Configure foreground notification handler once per mount
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      configureNotificationHandler();
+    }
+  }, []);
+
   // Splash animation values
   const [splashScale] = useState(() => new Animated.Value(0.84));
   const [splashOpacity] = useState(() => new Animated.Value(0));
@@ -404,11 +420,42 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     );
   };
 
-  const toggleMealNotif = (meal: keyof MealNotificationPrefs) => {
-    setMealNotifications((prev) => ({
-      ...prev,
-      [meal]: !prev[meal],
-    }));
+
+  /** Called when user taps "Allow Notifications" on step 8. */
+  const handleAllowNotifications = async () => {
+    if (Platform.OS === 'web') {
+      // Web doesn't support native notifications – skip gracefully
+      setNotifRequestState('denied');
+      transitionToStep(step + 1);
+      return;
+    }
+    setNotifRequestState('requesting');
+    try {
+      const result = await enableMealNotifications();
+      if (result.granted) {
+        setMealNotifications({ breakfast: true, lunch: true, dinner: true });
+        setNotifRequestState('granted');
+        // Auto-advance after a brief moment so user sees the success state
+        setTimeout(() => transitionToStep(step + 1), 900);
+      } else {
+        setNotifRequestState('denied');
+        Alert.alert(
+          'Notifications Blocked',
+          'To enable meal reminders later, go to Settings → Apps → UlamMate → Notifications and allow them.',
+          [{ text: 'OK' }]
+        );
+      }
+    } catch {
+      setNotifRequestState('denied');
+    }
+  };
+
+  const handleSkipNotifications = async () => {
+    if (Platform.OS !== 'web') {
+      await disableMealNotifications();
+    }
+    setMealNotifications({ breakfast: false, lunch: false, dinner: false });
+    transitionToStep(step + 1);
   };
 
   // Pre-Step-1 Animated Splash Screen
@@ -442,7 +489,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   }
 
   const matchedDishesCount = Math.max(2, demoPantry.length * 3 + 1);
-  const enabledNotifCount = Object.values(mealNotifications).filter(Boolean).length;
 
   const renderStepBody = () => {
     switch (step) {
@@ -717,112 +763,67 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         return (
           <View style={styles.centerBlock}>
             <UlamMateAnimatedIcon size={compactMascotSize} variant="mascot" />
-            <Text style={styles.stepTitle}>Daily Kusina Dish Picks</Text>
+            <Text style={styles.stepTitle}>Never Forget to Cook 🍲</Text>
             <Text style={styles.bodyCopy}>
-              See automatic dish suggestions on your Kusina home screen for Morning, Afternoon, and
-              Evening meals.
+              Let UlamMate send you friendly daily reminders before{' '}
+              <Text style={styles.boldText}>Almusal, Tanghalian, Merienda, and Hapunan</Text> so
+              you are always ready to cook.
             </Text>
 
-            {/* Quick Toggle All / None Bar */}
-            <View style={styles.notifPresetRow}>
-              <TouchableOpacity
-                onPress={() =>
-                  setMealNotifications({ breakfast: true, lunch: true, dinner: true })
-                }
-                style={[
-                  styles.presetChip,
-                  enabledNotifCount === 3 && styles.presetChipActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.presetChipText,
-                    enabledNotifCount === 3 && styles.presetChipTextActive,
-                  ]}
-                >
-                  ✨ Enable All 3 Meals
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() =>
-                  setMealNotifications({ breakfast: false, lunch: false, dinner: false })
-                }
-                style={[
-                  styles.presetChip,
-                  enabledNotifCount === 0 && styles.presetChipActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.presetChipText,
-                    enabledNotifCount === 0 && styles.presetChipTextActive,
-                  ]}
-                >
-                  🔕 Mute All
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Individual Morning, Afternoon & Evening Suggestion Toggles */}
+            {/* Meal reminder preview cards */}
             <View style={styles.stackList}>
               {[
-                {
-                  key: 'breakfast' as keyof MealNotificationPrefs,
-                  emoji: '🌅',
-                  title: 'Morning Pick • Breakfast',
-                  window: 'Before 12:00 PM',
-                  sample: `Magandang araw, ${displayName}! Pick: Tortang Talong`,
-                },
-                {
-                  key: 'lunch' as keyof MealNotificationPrefs,
-                  emoji: '☀️',
-                  title: 'Afternoon Pick • Lunch',
-                  window: '12:00 PM – 5:59 PM',
-                  sample: `Magandang hapon, ${displayName}! Pick: Classic Chicken Adobo`,
-                },
-                {
-                  key: 'dinner' as keyof MealNotificationPrefs,
-                  emoji: '🌙',
-                  title: 'Evening Pick • Dinner',
-                  window: '6:00 PM onwards',
-                  sample: `Magandang gabi, ${displayName}! Pick: Chicken Tinola`,
-                },
-              ].map((item) => {
-                const enabled = mealNotifications[item.key];
-                return (
-                  <TouchableOpacity
-                    key={item.key}
-                    onPress={() => toggleMealNotif(item.key)}
-                    style={[styles.notifCard, enabled && styles.notifCardActive]}
-                    activeOpacity={0.85}
-                  >
-                    <View style={styles.notifTopRow}>
-                      <View style={styles.notifTitleWrap}>
-                        <Text style={styles.rowEmoji}>{item.emoji}</Text>
-                        <View>
-                          <Text style={[styles.rowTitle, enabled && styles.rowTitleActive]}>
-                            {item.title}
-                          </Text>
-                          <Text style={styles.notifWindowText}>{item.window}</Text>
-                        </View>
-                      </View>
-                      <View style={[styles.togglePill, enabled && styles.togglePillActive]}>
-                        <Text
-                          style={[
-                            styles.togglePillText,
-                            enabled && styles.togglePillTextActive,
-                          ]}
-                        >
-                          {enabled ? 'ON' : 'OFF'}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.notifSampleText}>“{item.sample}”</Text>
-                  </TouchableOpacity>
-                );
-              })}
+                { emoji: '🌅', label: 'Almusal (Breakfast)', time: '7:00 AM' },
+                { emoji: '☀️', label: 'Tanghalian (Lunch)', time: '11:30 AM' },
+                { emoji: '🥟', label: 'Merienda', time: '3:30 PM' },
+                { emoji: '🌙', label: 'Hapunan (Dinner)', time: '6:30 PM' },
+              ].map((item) => (
+                <View key={item.label} style={styles.notifPreviewRow}>
+                  <Text style={styles.rowEmoji}>{item.emoji}</Text>
+                  <View style={styles.rowTextWrap}>
+                    <Text style={styles.rowTitle}>{item.label}</Text>
+                    <Text style={styles.rowDesc}>{item.time} daily</Text>
+                  </View>
+                  <View style={styles.notifTimeBadge}>
+                    <Text style={styles.notifTimeBadgeText}>{item.time}</Text>
+                  </View>
+                </View>
+              ))}
             </View>
+
+            {/* CTA Buttons */}
+            {notifRequestState === 'granted' ? (
+              <View style={styles.notifGrantedBanner}>
+                <Text style={styles.notifGrantedText}>
+                  ✅ Notifications enabled! You will hear from us at meal time.
+                </Text>
+              </View>
+            ) : notifRequestState === 'denied' ? (
+              <View style={styles.notifDeniedBanner}>
+                <Text style={styles.notifDeniedText}>
+                  Notifications skipped. You can enable them anytime in device Settings.
+                </Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[styles.allowNotifBtn, notifRequestState === 'requesting' && { opacity: 0.65 }]}
+                onPress={handleAllowNotifications}
+                activeOpacity={0.88}
+                disabled={notifRequestState === 'requesting'}
+              >
+                <Text style={styles.allowNotifBtnText}>
+                  {notifRequestState === 'requesting' ? 'Requesting…' : '🔔 Allow Notifications'}
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              onPress={handleSkipNotifications}
+              style={styles.skipNotifLink}
+              hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+            >
+              <Text style={styles.skipNotifLinkText}>Skip for now</Text>
+            </TouchableOpacity>
           </View>
         );
 
@@ -1521,6 +1522,87 @@ const styles = StyleSheet.create({
     color: PALETTE.white,
     fontSize: 16,
     fontWeight: '800',
+  },
+
+  // notification step styles
+  notifPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: PALETTE.surface,
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+  },
+  notifTimeBadge: {
+    backgroundColor: PALETTE.surfaceAlt,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  notifTimeBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: PALETTE.textMuted,
+  },
+  allowNotifBtn: {
+    backgroundColor: PALETTE.primary,
+    borderRadius: 16,
+    paddingVertical: 15,
+    alignItems: 'center',
+    width: '100%',
+    shadowColor: PALETTE.primaryDark,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    elevation: 4,
+    marginTop: 4,
+  },
+  allowNotifBtnText: {
+    color: PALETTE.white,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  skipNotifLink: {
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  skipNotifLinkText: {
+    fontSize: 13,
+    color: PALETTE.textMuted,
+    textDecorationLine: 'underline',
+  },
+  notifGrantedBanner: {
+    backgroundColor: '#EAF5E4',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#C6DFB8',
+    marginTop: 4,
+    width: '100%',
+  },
+  notifGrantedText: {
+    fontSize: 13,
+    color: '#3A6E22',
+    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  notifDeniedBanner: {
+    backgroundColor: PALETTE.surfaceAlt,
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+    marginTop: 4,
+    width: '100%',
+  },
+  notifDeniedText: {
+    fontSize: 13,
+    color: PALETTE.textMuted,
+    textAlign: 'center',
+    lineHeight: 19,
   },
 });
 

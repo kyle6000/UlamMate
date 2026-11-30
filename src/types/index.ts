@@ -40,6 +40,8 @@ export interface Recipe {
   servings: number;
   accentColor: string;
   iconName: string;
+  imageUri?: string;
+  isCustom?: boolean;
   whyItFits: string;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];

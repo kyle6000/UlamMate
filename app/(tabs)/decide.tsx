@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,9 +8,13 @@ import {
   Platform,
   RefreshControl,
   Animated,
+  TextInput,
+  KeyboardAvoidingView,
+  LayoutAnimation,
+  UIManager,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe } from '../../src/types';
@@ -21,12 +25,26 @@ import {
 import { RecipeCard } from '../../src/components/RecipeCard';
 import { DecideModal } from '../../src/components/DecideModal';
 import { Colors, Shadows } from '../../src/constants/theme';
+import { useResponsive } from '../../src/hooks/useResponsive';
+
+if (
+  Platform.OS === 'android' &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 export default function DecideScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { isSmallPhone, horizontalPadding } = useResponsive();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const { bookmarks, toggleBookmark: handleToggleBookmark } = useBookmarks();
   const [refreshing, setRefreshing] = useState(false);
+
+  // Search bar state
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<TextInput>(null);
 
   // Filters
   const [selectedBudget, setSelectedBudget] = useState<string>('Any Budget');
@@ -79,7 +97,7 @@ export default function DecideScreen() {
     };
   }, []);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const allRecipes = await getAllRecipes();
       setRecipes(allRecipes);
@@ -88,11 +106,54 @@ export default function DecideScreen() {
     } finally {
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
+  }, [loadData]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  const animateFilterChange = useCallback(() => {
+    if (Platform.OS !== 'web') {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
   }, []);
+
+  const handleSelectBudget = useCallback(
+    (opt: string) => {
+      animateFilterChange();
+      setSelectedBudget(opt);
+    },
+    [animateFilterChange]
+  );
+
+  const handleSelectTime = useCallback(
+    (opt: string) => {
+      animateFilterChange();
+      setSelectedTime(opt);
+    },
+    [animateFilterChange]
+  );
+
+  const handleSelectSkill = useCallback(
+    (opt: string) => {
+      animateFilterChange();
+      setSelectedSkill(opt);
+    },
+    [animateFilterChange]
+  );
+
+  const handleOpenRecipe = useCallback(
+    (id: string) => {
+      router.push(`/recipe/${id}`);
+    },
+    [router]
+  );
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -100,12 +161,16 @@ export default function DecideScreen() {
   };
 
   const filteredRecipes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
     return recipes.filter((r) => {
+      // Budget filter
       let matchBudget = true;
       if (selectedBudget === 'Under ₱150') matchBudget = r.budgetTier === '₱';
       else if (selectedBudget === '₱150 - ₱300') matchBudget = r.budgetTier === '₱₱';
       else if (selectedBudget === '₱300+') matchBudget = r.budgetTier === '₱₱₱';
 
+      // Time filter
       let matchTime = true;
       if (selectedTime === 'Under 20 mins') {
         matchTime = r.totalTimeMins <= 20 || r.timeBucket === '15 mins';
@@ -117,6 +182,7 @@ export default function DecideScreen() {
         matchTime = r.totalTimeMins > 35 || r.timeBucket === '45+ mins';
       }
 
+      // Skill filter
       let matchSkill = true;
       if (selectedSkill === 'Beginner') {
         matchSkill = r.skillLevel === 'Beginner' || r.skillLevel === 'Zero Experience';
@@ -124,9 +190,40 @@ export default function DecideScreen() {
         matchSkill = r.skillLevel === 'Confident';
       }
 
-      return matchBudget && matchTime && matchSkill;
+      // Search query filter — matches dish title, subtitle, category, whyItFits, ingredients, skill, budget
+      let matchSearch = true;
+      if (q.length > 0) {
+        const haystack = [
+          r.title ?? '',
+          r.subtitle ?? '',
+          r.category ?? '',
+          r.whyItFits ?? '',
+          r.skillLevel ?? '',
+          r.budgetTier ?? '',
+          ...(r.ingredients ?? []).map((ing) => ing?.name ?? ''),
+        ]
+          .join(' ')
+          .toLowerCase();
+        matchSearch = haystack.includes(q);
+      }
+
+      return matchBudget && matchTime && matchSkill && matchSearch;
     });
-  }, [recipes, selectedBudget, selectedTime, selectedSkill]);
+  }, [recipes, selectedBudget, selectedTime, selectedSkill, searchQuery]);
+
+  const hasActiveFiltersOrSearch =
+    selectedBudget !== 'Any Budget' ||
+    selectedTime !== 'Any Time' ||
+    selectedSkill !== 'Any Skill' ||
+    searchQuery.trim().length > 0;
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedBudget('Any Budget');
+    setSelectedTime('Any Time');
+    setSelectedSkill('Any Skill');
+    searchInputRef.current?.blur();
+  };
 
   const handleDecideForMe = () => {
     if (Platform.OS !== 'web') {
@@ -163,184 +260,238 @@ export default function DecideScreen() {
     router.push(`/recipe/${recipe.id}`);
   };
 
+  const contentPaddingBottom = insets.bottom + 100;
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.contentContainer}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={Colors.primary}
-          />
-        }
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Decide My Ulam</Text>
-          <Text style={styles.headerSubtitle}>
-            Filter by budget, time, or skill — or let UlamMate pick for you.
-          </Text>
-        </View>
-
-        {/* Zero-Stress Picker Card */}
-        <Animated.View
-          style={[
-            styles.heroSection,
-            {
-              opacity: heroFade,
-              transform: [{ scale: heroScale }],
-            },
-          ]}
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={[styles.contentContainer, { paddingBottom: contentPaddingBottom }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={Colors.primary}
+            />
+          }
         >
-          <View style={[styles.heroCard, Shadows.hero]}>
-            <View style={styles.heroTopRow}>
-              <Animated.View
-                style={[
-                  styles.pickerPill,
-                  { transform: [{ scale: pulseAnim }] },
-                ]}
+          {/* Header */}
+          <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
+            <Text style={styles.headerTitle}>Decide My Ulam</Text>
+            <Text style={styles.headerSubtitle}>
+              Filter by budget, time, or skill — or let UlamMate pick for you.
+            </Text>
+          </View>
+
+          {/* ── Search Bar ── */}
+          <View style={[styles.searchBarWrapper, { marginHorizontal: horizontalPadding }]}>
+            <Ionicons name="search-outline" size={18} color={Colors.textMuted} style={styles.searchIcon} />
+            <TextInput
+              ref={searchInputRef}
+              style={[styles.searchInput, isSmallPhone && { fontSize: 13 }]}
+              placeholder="Search ulam or ingredients..."
+              placeholderTextColor={Colors.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              clearButtonMode="never"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.searchClearBtn}
               >
-                <Ionicons name="sparkles" size={13} color={Colors.white} />
-                <Text style={styles.pickerPillText}>ZERO-STRESS PICKER</Text>
-              </Animated.View>
-              <Text style={styles.dishesMatchText}>
-                {filteredRecipes.length} dishes match
+                <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Zero-Stress Picker Card */}
+          <Animated.View
+            style={[
+              styles.heroSection,
+              { paddingHorizontal: horizontalPadding },
+              {
+                opacity: heroFade,
+                transform: [{ scale: heroScale }],
+              },
+            ]}
+          >
+            <View style={[styles.heroCard, Shadows.hero]}>
+              <View style={styles.heroTopRow}>
+                <Animated.View
+                  style={[
+                    styles.pickerPill,
+                    { transform: [{ scale: pulseAnim }] },
+                  ]}
+                >
+                  <Ionicons name="sparkles" size={13} color={Colors.white} />
+                  <Text style={styles.pickerPillText}>ZERO-STRESS PICKER</Text>
+                </Animated.View>
+                <Text style={styles.dishesMatchText}>
+                  {filteredRecipes.length} dishes match
+                </Text>
+              </View>
+
+              <Text style={styles.heroTitle}>Can't decide what ulam to make?</Text>
+              <Text style={styles.heroBody}>
+                Tap below and we'll pick an approachable dish based on your filters.
               </Text>
+
+              <Animated.View style={{ transform: [{ scale: btnScale }] }}>
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={handleDecideForMe}
+                  onPressIn={() => {
+                    Animated.spring(btnScale, {
+                      toValue: 0.95,
+                      friction: 5,
+                      useNativeDriver: Platform.OS !== 'web',
+                    }).start();
+                  }}
+                  onPressOut={() => {
+                    Animated.spring(btnScale, {
+                      toValue: 1,
+                      friction: 4,
+                      useNativeDriver: Platform.OS !== 'web',
+                    }).start();
+                  }}
+                  style={styles.pickButton}
+                >
+                  <Ionicons name="reload" size={16} color={Colors.primary} />
+                  <Text style={styles.pickButtonText}>Pick My Ulam</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            </View>
+          </Animated.View>
+
+          {/* Quick Filters */}
+          <View style={styles.filtersContainer}>
+            <View style={[styles.filterSectionHeader, { paddingHorizontal: horizontalPadding }]}>
+              <Ionicons name="options-outline" size={15} color={Colors.textCharcoal} />
+              <Text style={styles.filterSectionTitle}>Quick Filters</Text>
             </View>
 
-            <Text style={styles.heroTitle}>Can't decide what ulam to make?</Text>
-            <Text style={styles.heroBody}>
-              Tap below and we'll pick an approachable dish based on your filters.
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[styles.filterPillScroll, { paddingHorizontal: horizontalPadding }]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {['Any Budget', 'Under ₱150', '₱150 - ₱300', '₱300+'].map((opt) => {
+                const active = selectedBudget === opt;
+                return (
+                  <TouchableOpacity
+                    key={opt}
+                    onPress={() => handleSelectBudget(opt)}
+                    style={[styles.pill, active && styles.budgetPillActive]}
+                  >
+                    <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                      {opt}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[styles.filterPillScroll, { paddingHorizontal: horizontalPadding }]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {['Any Time', 'Under 20 mins', '25-35 mins', '45+ mins'].map((opt) => {
+                const active = selectedTime === opt;
+                return (
+                  <TouchableOpacity
+                    key={opt}
+                    onPress={() => handleSelectTime(opt)}
+                    style={[styles.pill, active && styles.timePillActive]}
+                  >
+                    <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                      {opt}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[styles.filterPillScroll, { paddingHorizontal: horizontalPadding }]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {['Any Skill', 'Beginner', 'Confident'].map((opt) => {
+                const active = selectedSkill === opt;
+                return (
+                  <TouchableOpacity
+                    key={opt}
+                    onPress={() => handleSelectSkill(opt)}
+                    style={[styles.pill, active && styles.skillPillActive]}
+                  >
+                    <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                      {opt}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {/* Market price disclaimer */}
+          <View style={[styles.priceNoteBanner, { marginHorizontal: horizontalPadding }]}>
+            <Ionicons name="information-circle-outline" size={14} color={Colors.textSecondary} />
+            <Text style={styles.priceNoteText}>
+              Estimated costs are approximate and may vary depending on local market prices.
             </Text>
-
-            <Animated.View style={{ transform: [{ scale: btnScale }] }}>
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={handleDecideForMe}
-                onPressIn={() => {
-                  Animated.spring(btnScale, {
-                    toValue: 0.95,
-                    friction: 5,
-                    useNativeDriver: Platform.OS !== 'web',
-                  }).start();
-                }}
-                onPressOut={() => {
-                  Animated.spring(btnScale, {
-                    toValue: 1,
-                    friction: 4,
-                    useNativeDriver: Platform.OS !== 'web',
-                  }).start();
-                }}
-                style={styles.pickButton}
-              >
-                <Ionicons name="reload" size={16} color={Colors.primary} />
-                <Text style={styles.pickButtonText}>Pick My Ulam</Text>
-              </TouchableOpacity>
-            </Animated.View>
-          </View>
-        </Animated.View>
-
-        {/* Quick Filters */}
-        <View style={styles.filtersContainer}>
-          <View style={styles.filterSectionHeader}>
-            <Ionicons name="options-outline" size={15} color={Colors.textCharcoal} />
-            <Text style={styles.filterSectionTitle}>Quick Filters</Text>
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterPillScroll}
-          >
-            {['Any Budget', 'Under ₱150', '₱150 - ₱300', '₱300+'].map((opt) => {
-              const active = selectedBudget === opt;
-              return (
-                <TouchableOpacity
-                  key={opt}
-                  onPress={() => setSelectedBudget(opt)}
-                  style={[styles.pill, active && styles.budgetPillActive]}
-                >
-                  <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                    {opt}
-                  </Text>
+          {/* Section Title */}
+          <View style={[styles.listHeaderRow, { paddingHorizontal: horizontalPadding }]}>
+            <Text style={styles.listHeaderTitle}>
+              Everyday Ulam Ideas ({filteredRecipes.length})
+            </Text>
+          </View>
+
+          {/* Empty state */}
+          {filteredRecipes.length === 0 && (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyEmoji}>🍳</Text>
+              <Text style={styles.emptyTitle}>Walang match</Text>
+              <Text style={styles.emptyBody}>
+                No dishes found for your current search and filters.
+              </Text>
+              {hasActiveFiltersOrSearch && (
+                <TouchableOpacity onPress={clearAllFilters} style={styles.clearBtn}>
+                  <Text style={styles.clearBtnText}>Clear search & filters</Text>
                 </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+              )}
+            </View>
+          )}
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterPillScroll}
-          >
-            {['Any Time', 'Under 20 mins', '25-35 mins', '45+ mins'].map((opt) => {
-              const active = selectedTime === opt;
-              return (
-                <TouchableOpacity
-                  key={opt}
-                  onPress={() => setSelectedTime(opt)}
-                  style={[styles.pill, active && styles.timePillActive]}
-                >
-                  <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                    {opt}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterPillScroll}
-          >
-            {['Any Skill', 'Beginner', 'Confident'].map((opt) => {
-              const active = selectedSkill === opt;
-              return (
-                <TouchableOpacity
-                  key={opt}
-                  onPress={() => setSelectedSkill(opt)}
-                  style={[styles.pill, active && styles.skillPillActive]}
-                >
-                  <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                    {opt}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Market price disclaimer */}
-        <View style={styles.priceNoteBanner}>
-          <Ionicons name="information-circle-outline" size={14} color={Colors.textSecondary} />
-          <Text style={styles.priceNoteText}>
-            Estimated costs are approximate and may vary depending on local market prices.
-          </Text>
-        </View>
-
-        {/* Section Title */}
-        <View style={styles.listHeaderRow}>
-          <Text style={styles.listHeaderTitle}>
-            Everyday Ulam Ideas ({filteredRecipes.length})
-          </Text>
-        </View>
-
-        {/* Recipe Cards List */}
-        {filteredRecipes.map((recipe, index) => (
-          <RecipeCard
-            key={recipe.id}
-            recipe={recipe}
-            index={index}
-            isBookmarked={bookmarks.includes(recipe.id)}
-            onPress={() => router.push(`/recipe/${recipe.id}`)}
-            onToggleBookmark={() => handleToggleBookmark(recipe.id)}
-          />
-        ))}
-      </ScrollView>
+          {/* Recipe Cards List */}
+          {filteredRecipes.map((recipe, index) => (
+            <RecipeCard
+              key={recipe.id}
+              recipe={recipe}
+              index={index}
+              isBookmarked={bookmarks.includes(recipe.id)}
+              onPress={() => handleOpenRecipe(recipe.id)}
+              onToggleBookmark={() => handleToggleBookmark(recipe.id)}
+            />
+          ))}
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* Decide Modal */}
       <DecideModal
@@ -366,9 +517,8 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   header: {
-    paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
   headerTitle: {
     fontSize: 22,
@@ -380,8 +530,35 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 2,
   },
+  // Search bar
+  searchBarWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    paddingHorizontal: 12,
+    paddingVertical: Platform.OS === 'ios' ? 10 : 6,
+    marginBottom: 14,
+    minHeight: 44,
+  },
+  searchIcon: {
+    marginRight: 8,
+    flexShrink: 0,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: Colors.textCharcoal,
+    paddingVertical: 0,
+    minWidth: 0,
+  },
+  searchClearBtn: {
+    marginLeft: 6,
+    flexShrink: 0,
+  },
   heroSection: {
-    paddingHorizontal: 18,
     marginBottom: 16,
   },
   heroCard: {
@@ -452,7 +629,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 20,
     marginBottom: 2,
   },
   filterSectionTitle: {
@@ -461,7 +637,6 @@ const styles = StyleSheet.create({
     color: Colors.textCharcoal,
   },
   filterPillScroll: {
-    paddingHorizontal: 18,
     gap: 6,
   },
   pill: {
@@ -497,7 +672,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginHorizontal: 18,
     marginBottom: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -513,7 +687,6 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   listHeaderRow: {
-    paddingHorizontal: 20,
     marginBottom: 10,
     marginTop: 4,
   },
@@ -521,5 +694,39 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: Colors.textCharcoal,
+  },
+  // Empty state
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 36,
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  emptyEmoji: {
+    fontSize: 40,
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.textCharcoal,
+  },
+  emptyBody: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  clearBtn: {
+    marginTop: 8,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 14,
+  },
+  clearBtnText: {
+    color: Colors.white,
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

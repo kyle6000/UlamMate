@@ -1,24 +1,89 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Alert,
+  Platform,
   View,
   Text,
   ScrollView,
+  Switch,
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '../src/constants/theme';
+import {
+  disableMealNotifications,
+  enableMealNotifications,
+  getSavedNotificationsEnabled,
+  sendImmediateNotification,
+} from '../src/utils/notifications';
 
 export default function AboutScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [notifsEnabled, setNotifsEnabled] = useState(false);
+  const [notifBusy, setNotifBusy] = useState(false);
+
+  useEffect(() => {
+    getSavedNotificationsEnabled().then(setNotifsEnabled);
+  }, []);
+
+  const handleToggleNotifications = async (nextValue: boolean) => {
+    if (notifBusy) return;
+    setNotifBusy(true);
+    try {
+      if (nextValue) {
+        const res = await enableMealNotifications();
+        if (res.granted) {
+          setNotifsEnabled(true);
+        } else {
+          setNotifsEnabled(false);
+          if (Platform.OS !== 'web') {
+            Alert.alert(
+              'Permission Needed',
+              'Please allow notifications for UlamMate in your device Settings to receive meal reminders.'
+            );
+          }
+        }
+      } else {
+        await disableMealNotifications();
+        setNotifsEnabled(false);
+      }
+    } finally {
+      setNotifBusy(false);
+    }
+  };
+
+  const handleTestNotification = async () => {
+    if (Platform.OS === 'web') return;
+    if (!notifsEnabled) {
+      const res = await enableMealNotifications();
+      if (!res.granted) {
+        Alert.alert(
+          'Permission Needed',
+          'Enable notifications first in your device Settings to test meal alerts.'
+        );
+        return;
+      }
+      setNotifsEnabled(true);
+      return;
+    }
+    await sendImmediateNotification(
+      'UlamMate Test Reminder 🍲',
+      'Your daily Almusal, Tanghalian, Merienda, and Hapunan reminders are working!'
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[
+          styles.contentContainer,
+          { paddingBottom: insets.bottom + 88 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Header with Back Button */}
@@ -94,6 +159,36 @@ export default function AboutScreen() {
           </View>
         </View>
 
+        {/* Meal Notifications Settings */}
+        <View style={[styles.infoSection, Shadows.card]}>
+          <Text style={styles.sectionHeading}>Meal Reminders</Text>
+          <View style={styles.notifSettingRow}>
+            <View style={styles.featureTextCol}>
+              <Text style={styles.featureTitle}>Daily Meal Notifications</Text>
+              <Text style={styles.featureDesc}>
+                Reminders before Almusal (7:00 AM), Tanghalian (11:30 AM), Merienda (3:30 PM), and Hapunan (6:30 PM).
+              </Text>
+            </View>
+            <Switch
+              value={notifsEnabled}
+              onValueChange={handleToggleNotifications}
+              disabled={notifBusy}
+              trackColor={{ false: Colors.pillInactiveBorder, true: Colors.primarySoftBorder }}
+              thumbColor={notifsEnabled ? Colors.primary : Colors.textMuted}
+            />
+          </View>
+          {Platform.OS !== 'web' && (
+            <TouchableOpacity
+              onPress={handleTestNotification}
+              style={styles.testNotifBtn}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="notifications-outline" size={16} color={Colors.primary} />
+              <Text style={styles.testNotifBtnText}>Send Test Notification</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
         {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>
@@ -103,7 +198,7 @@ export default function AboutScreen() {
             © 2026 UlamMate · Developed by Kyle Benjamin
           </Text>
           <Text style={styles.footerVersionText}>
-            Version 1.0.1
+            Version 1.1.0
           </Text>
         </View>
       </ScrollView>
@@ -159,6 +254,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.borderWarm,
     gap: 16,
+  },
+  notifSettingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  testNotifBtn: {
+    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.primaryLight,
+    borderWidth: 1,
+    borderColor: Colors.primarySoftBorder,
+  },
+  testNotifBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   sectionHeading: {
     fontSize: 17,

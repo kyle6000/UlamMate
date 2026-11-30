@@ -10,15 +10,17 @@ import {
   BackHandler,
   useWindowDimensions,
   Image,
+  Alert,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
-import * as Speech from 'expo-speech';
+import { speakText, stopSpeaking } from '../../src/utils/speech';
 import { Recipe, RecipeIngredient } from '../../src/types';
 import {
+  deleteCustomRecipe,
   getRecipeById,
   useBookmarks,
   recordCookingLog,
@@ -83,20 +85,7 @@ export default function RecipeDetailScreen() {
 
   // Stop speech when unmounting or changing steps/mode
   const stopSpeech = useCallback(() => {
-    if (Platform.OS === 'web') {
-      // Use the Web Speech API directly on web — expo-speech can crash
-      try {
-        window.speechSynthesis?.cancel();
-      } catch {
-        // ignore
-      }
-    } else {
-      try {
-        Speech.stop();
-      } catch {
-        // ignore
-      }
-    }
+    stopSpeaking();
     setIsSpeaking(false);
   }, []);
 
@@ -247,47 +236,27 @@ export default function RecipeDetailScreen() {
     activeSwaps
   );
 
-  const handleToggleSpeech = () => {
+  const handleToggleSpeech = async () => {
     if (isSpeaking) {
       stopSpeech();
       return;
     }
+    if (!currentStep) {
+      setIsSpeaking(false);
+      return;
+    }
+
     const textToSpeak = stepSensoryDisplay
       ? `Step ${currentStep.stepNumber}. ${stepInstructionDisplay}. What to look for: ${stepSensoryDisplay}`
       : `Step ${currentStep.stepNumber}. ${stepInstructionDisplay}`;
 
     setIsSpeaking(true);
-
-    if (Platform.OS === 'web') {
-      // Use the Web Speech API directly on web to avoid expo-speech crash
-      try {
-        const synth = window.speechSynthesis;
-        if (!synth) {
-          setIsSpeaking(false);
-          return;
-        }
-        synth.cancel();
-        const utterance = new SpeechSynthesisUtterance(textToSpeak);
-        utterance.lang = 'en-US';
-        utterance.rate = 0.95;
-        utterance.onend = () => setIsSpeaking(false);
-        utterance.onerror = () => setIsSpeaking(false);
-        synth.speak(utterance);
-      } catch {
-        setIsSpeaking(false);
-      }
-    } else {
-      try {
-        Speech.speak(textToSpeak, {
-          language: 'en-US',
-          rate: 0.95,
-          onDone: () => setIsSpeaking(false),
-          onStopped: () => setIsSpeaking(false),
-          onError: () => setIsSpeaking(false),
-        });
-      } catch {
-        setIsSpeaking(false);
-      }
+    const started = await speakText(textToSpeak, {
+      onDone: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
+    if (!started) {
+      setIsSpeaking(false);
     }
   };
 
@@ -416,15 +385,15 @@ export default function RecipeDetailScreen() {
         >
           {/* Hero Recipe Card */}
           <View style={[styles.heroCard, Shadows.card]}>
-            {getRecipeImage(recipe.id) && (
+            {getRecipeImage(recipe.id, recipe.imageUri) && (
               <Image
-                source={getRecipeImage(recipe.id)!}
+                source={getRecipeImage(recipe.id, recipe.imageUri)!}
                 style={styles.heroDishPhoto}
                 resizeMode="cover"
               />
             )}
             <View style={styles.heroTop}>
-              {!getRecipeImage(recipe.id) && (
+              {!getRecipeImage(recipe.id, recipe.imageUri) && (
                 <View
                   style={[
                     styles.heroIconBox,
@@ -477,6 +446,50 @@ export default function RecipeDetailScreen() {
               <Ionicons name="heart" size={16} color={Colors.primary} />
               <Text style={styles.whyText}>{recipe.whyItFits}</Text>
             </View>
+
+            {/* Custom Dish Actions (Edit / Delete) */}
+            {recipe.isCustom && (
+              <View style={styles.customActionsRow}>
+                <TouchableOpacity
+                  onPress={() => router.push(`/(tabs)/log-dish?editId=${recipe.id}`)}
+                  style={styles.customEditBtn}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="pencil-outline" size={15} color={Colors.primary} />
+                  <Text style={styles.customEditText}>Edit Dish & Ingredients</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    const doDelete = async () => {
+                      await deleteCustomRecipe(recipe.id);
+                      router.back();
+                    };
+                    if (Platform.OS === 'web') {
+                      if (
+                        typeof window !== 'undefined' &&
+                        window.confirm(`Delete "${recipe.title}" from Decide?`)
+                      ) {
+                        doDelete();
+                      }
+                      return;
+                    }
+                    Alert.alert(
+                      'Delete Dish',
+                      `Remove "${recipe.title}" from Decide?`,
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Delete', style: 'destructive', onPress: doDelete },
+                      ]
+                    );
+                  }}
+                  style={styles.customDeleteBtn}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                  <Text style={styles.customDeleteText}>Delete</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
 
           {/* Serving Scaler Header */}
@@ -1730,5 +1743,44 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: Colors.white,
+  },
+  customActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+  },
+  customEditBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: Colors.primaryLight,
+    borderWidth: 1,
+    borderColor: Colors.primarySoftBorder,
+  },
+  customEditText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  customDeleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  customDeleteText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#DC2626',
   },
 });

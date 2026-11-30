@@ -12,7 +12,7 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe, PantryCategory, PantryItem, RecipeIngredient } from '../../src/types';
@@ -174,6 +174,7 @@ const PantryChip: React.FC<PantryChipProps> = ({
 
 export default function PantryMatchScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [catalog, setCatalog] = useState<PantryCategory[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -406,7 +407,7 @@ export default function PantryMatchScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 88 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}

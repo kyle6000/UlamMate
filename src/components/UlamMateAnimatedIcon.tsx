@@ -125,11 +125,11 @@ export const UlamMateAnimatedIcon: React.FC<UlamMateAnimatedIconProps> = ({
   });
 
   const isFull = variant === 'full';
-  const viewBox = isFull ? '0 0 512 490' : '66 36 380 325';
-  const height = isFull ? size * (490 / 512) : size * (325 / 380);
+  const viewBox = isFull ? '-12 0 536 490' : '66 36 380 325';
+  const height = isFull ? size * (490 / 536) : size * (325 / 380);
 
   return (
-    <View style={[{ width: size, height, alignItems: 'center', justifyContent: 'center' }, style]}>
+    <View style={[{ width: size, height, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }, style]}>
       <Svg width="100%" height="100%" viewBox={viewBox}>
         <Defs>
           <ClipPath id="stewClip">

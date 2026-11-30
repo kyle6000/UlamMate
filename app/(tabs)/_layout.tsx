@@ -53,6 +53,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: 'fade',
         tabBarActiveTintColor: Colors.primary,
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarStyle: {
@@ -124,17 +125,24 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="basics"
+        name="log-dish"
         options={{
-          title: 'Skills',
+          title: 'Add Ulam',
           tabBarButton: makeSpotlightTabButton('skills'),
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={focused ? 'book' : 'book-outline'}
-              size={iconSize}
+              name={focused ? 'add-circle' : 'add-circle-outline'}
+              size={iconSize + 2}
               color={color as string}
             />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="basics"
+        options={{
+          href: null,
+          title: 'Skills',
         }}
       />
       <Tabs.Screen

@@ -17,7 +17,7 @@ interface RecipeCardProps {
   index?: number;
 }
 
-export const RecipeCard: React.FC<RecipeCardProps> = ({
+const RecipeCardComponent: React.FC<RecipeCardProps> = ({
   recipe,
   isBookmarked = false,
   onPress,
@@ -30,26 +30,25 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
   const [scaleAnim] = useState(() => new Animated.Value(1));
   const [bookmarkScale] = useState(() => new Animated.Value(1));
   const [fadeAnim] = useState(() => new Animated.Value(0));
-  const [translateYAnim] = useState(() => new Animated.Value(14));
+  const [translateYAnim] = useState(() => new Animated.Value(8));
 
   useEffect(() => {
-    const delay = Math.min(index * 35, 280);
+    const delay = Math.min(index * 15, 90);
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 320,
+        duration: 160,
         delay,
         useNativeDriver: Platform.OS !== 'web',
       }),
-      Animated.spring(translateYAnim, {
+      Animated.timing(translateYAnim, {
         toValue: 0,
-        friction: 8,
-        tension: 50,
+        duration: 160,
         delay,
         useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start();
-  }, []);
+  }, [fadeAnim, index, translateYAnim]);
 
   const handlePressIn = () => {
     Animated.spring(scaleAnim, {
@@ -111,9 +110,9 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
           style={[styles.pantryCard, Shadows.card]}
         >
           <View style={styles.pantryCardHeader}>
-            {getRecipeImage(recipe.id) && (
+            {getRecipeImage(recipe.id, recipe.imageUri) && (
               <Image
-                source={getRecipeImage(recipe.id)!}
+                source={getRecipeImage(recipe.id, recipe.imageUri)!}
                 style={styles.pantryThumb}
                 resizeMode="cover"
               />
@@ -162,9 +161,9 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
         <View style={styles.mainRow}>
           {/* Left Icon / Dish Image */}
           <View style={styles.iconBox}>
-            {getRecipeImage(recipe.id) ? (
+            {getRecipeImage(recipe.id, recipe.imageUri) ? (
               <Image
-                source={getRecipeImage(recipe.id)!}
+                source={getRecipeImage(recipe.id, recipe.imageUri)!}
                 style={styles.dishImage}
                 resizeMode="cover"
               />
@@ -226,6 +225,8 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
     </Animated.View>
   );
 };
+
+export const RecipeCard = React.memo(RecipeCardComponent);
 
 const styles = StyleSheet.create({
   card: {

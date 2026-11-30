@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,8 +9,10 @@ import {
   Animated,
   LayoutAnimation,
   UIManager,
+  BackHandler,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { BasicsGuide } from '../../src/types';
@@ -190,8 +192,24 @@ const SkillCard: React.FC<SkillCardProps> = ({
 };
 
 export default function BasicsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const guides = getBasicsGuides();
   const [expandedIds, setExpandedIds] = useState<string[]>(['perfect-rice']);
+
+  const handleBackToMenu = useCallback(() => {
+    router.replace('/(tabs)?openDrawer=1');
+  }, [router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        handleBackToMenu();
+        return true;
+      });
+      return () => sub.remove();
+    }, [handleBackToMenu])
+  );
 
   const [headerFade] = useState(() => new Animated.Value(0));
   const [headerSlide] = useState(() => new Animated.Value(-10));
@@ -229,7 +247,7 @@ export default function BasicsScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 88 }]}
         showsVerticalScrollIndicator={false}
       >
         <Animated.View
@@ -241,6 +259,14 @@ export default function BasicsScreen() {
             },
           ]}
         >
+          <TouchableOpacity
+            onPress={handleBackToMenu}
+            activeOpacity={0.8}
+            style={styles.backBtn}
+          >
+            <Ionicons name="arrow-back" size={17} color={Colors.textCharcoal} />
+            <Text style={styles.backBtnText}>Back to Menu</Text>
+          </TouchableOpacity>
           <Text style={styles.headerTitle}>Kitchen Skills</Text>
           <Text style={styles.headerSubtitle}>
             Essential kitchen skills explained simply for first-time cooks.
@@ -278,6 +304,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 14,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderWarm,
+    marginBottom: 10,
+  },
+  backBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textCharcoal,
   },
   headerTitle: {
     fontSize: 22,

@@ -58,10 +58,10 @@ const TOUR_STEPS: SpotlightStepConfig[] = [
   {
     key: 'skills',
     badge: 'STEP 3 OF 4',
-    title: 'Kitchen Skills & Basics',
+    title: 'Add & Log Your Ulam',
     description:
-      'Master essential Filipino cooking techniques, heat control guides, and common mistakes to avoid—all available 100% offline.',
-    emoji: '🔪',
+      'Log dishes you cook outside the built-in 35, attach a photo and ingredients, and automatically add them to Decide, Pantry, and your Kusina activity graph.',
+    emoji: '📝',
   },
   {
     key: 'favorites',
@@ -200,6 +200,15 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
     };
   }, [visible, stepIndex, currentStep.key, measureCurrentTarget, onStepFocus, cardFade, cardSlide]);
 
+  // Re-measure whenever screen dimensions change (rotation, split-screen)
+  useEffect(() => {
+    if (!visible) return;
+    const tid = setTimeout(() => {
+      requestAnimationFrame(() => measureCurrentTarget());
+    }, 80);
+    return () => clearTimeout(tid);
+  }, [windowWidth, windowHeight, visible, measureCurrentTarget]);
+
   if (!visible) return null;
 
   const handleNext = () => {
@@ -237,7 +246,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
     : { top: Math.max(insets.top + 20, windowHeight * 0.32) };
 
   const sideMargin = isSmallPhone ? 24 : 32;
-  const cardMaxWidth = Math.min(420, windowWidth - sideMargin);
+  const cardMaxWidth = Math.min(420, windowWidth - 32); // always at least 16px each side
   const cardLeftEdge = (windowWidth - cardMaxWidth) / 2;
   const targetCenterX = rect ? rect.x + rect.width / 2 : windowWidth / 2;
   const pointerLeftInCard = Math.max(

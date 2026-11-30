@@ -39,9 +39,15 @@ const RECIPE_IMAGES: Record<string, ImageSourcePropType> = {
 };
 
 /**
- * Returns the static dish photo for a recipe ID if available, or undefined
- * so callers can fall back to the recipe's icon.
+ * Returns the custom user photo (if provided) or the static dish photo for a
+ * recipe ID if available, or undefined so callers can fall back to the icon.
  */
-export function getRecipeImage(recipeId: string): ImageSourcePropType | undefined {
+export function getRecipeImage(
+  recipeId: string,
+  customImageUri?: string
+): ImageSourcePropType | undefined {
+  if (customImageUri) {
+    return { uri: customImageUri };
+  }
   return RECIPE_IMAGES[recipeId];
 }
