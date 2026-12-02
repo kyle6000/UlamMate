@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RecipeTroubleshooting } from '../types';
-import { Colors, Shadows } from '../constants/theme';
+import { ThemeColors } from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface TroubleshootModalProps {
   visible: boolean;
@@ -26,6 +27,8 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
   onClose,
 }) => {
   const { width, height } = useWindowDimensions();
+  const { colors, shadows } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const isCompact = width < 360;
   const sheetMaxHeight = Math.round(height * 0.85);
   const scrollMaxHeight = Math.max(220, Math.round(height * 0.52));
@@ -41,7 +44,7 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
         <View
           style={[
             styles.bottomSheet,
-            Shadows.popover,
+            shadows.popover,
             {
               maxHeight: sheetMaxHeight,
               paddingHorizontal: isCompact ? 14 : 20,
@@ -52,7 +55,7 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.iconCircle}>
-                <Ionicons name="medkit" size={20} color={Colors.white} />
+                <Ionicons name="medkit" size={20} color={colors.white} />
               </View>
               <View style={styles.headerTextCol}>
                 <Text style={[styles.title, isCompact && { fontSize: 16 }]}>
@@ -64,7 +67,7 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
               </View>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close-circle" size={26} color={Colors.textMuted} />
+              <Ionicons name="close-circle" size={26} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -77,7 +80,7 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
             {troubleshooting.map((item, idx) => (
               <View key={idx} style={styles.issueCard}>
                 <View style={styles.issueHeader}>
-                  <Ionicons name="alert-circle" size={18} color="#DC2626" />
+                  <Ionicons name="alert-circle" size={18} color={colors.danger} />
                   <Text style={styles.issueTitle}>{item.issue}</Text>
                 </View>
 
@@ -85,7 +88,7 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
                   <Ionicons
                     name="shield-checkmark"
                     size={16}
-                    color={Colors.accentGreenDark}
+                    color={colors.success}
                     style={{ marginTop: 2 }}
                   />
                   <Text style={styles.fixText}>
@@ -98,7 +101,7 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
 
             {/* General Pinoy Cooking golden rule */}
             <View style={styles.goldenRuleBox}>
-              <Ionicons name="bulb-outline" size={16} color={Colors.primary} />
+              <Ionicons name="bulb-outline" size={16} color={colors.primary} />
               <Text style={styles.goldenRuleText}>
                 Remember: In Filipino cooking, ulam is meant to be eaten over hot steamed rice. If a sauce is slightly strong on its own, it will taste balanced with rice!
               </Text>
@@ -119,20 +122,21 @@ export const TroubleshootModal: React.FC<TroubleshootModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(25, 20, 15, 0.6)',
+    backgroundColor: colors.overlay,
     justifyContent: 'flex-end',
   },
   bottomSheet: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingTop: 20,
     paddingBottom: 28,
     borderTopWidth: 1,
-    borderTopColor: Colors.borderWarm,
+    borderTopColor: colors.border,
     width: '100%',
     maxWidth: 540,
     alignSelf: 'center',
@@ -144,7 +148,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderWarm,
+    borderBottomColor: colors.border,
     gap: 8,
   },
   headerLeft: {
@@ -162,7 +166,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 14,
-    backgroundColor: '#DC2626',
+    backgroundColor: colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -170,11 +174,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   subtitle: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
     lineHeight: 16,
     flexShrink: 1,
@@ -191,11 +195,11 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   issueCard: {
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: colors.mistakeBorder,
     gap: 8,
   },
   issueHeader: {
@@ -206,7 +210,7 @@ const styles = StyleSheet.create({
   issueTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     flex: 1,
     flexShrink: 1,
     lineHeight: 20,
@@ -215,39 +219,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.successSoft,
     padding: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#C3E0C9',
+    borderColor: colors.border,
   },
   fixText: {
     flex: 1,
     flexShrink: 1,
     fontSize: 13,
-    color: Colors.accentGreenDark,
+    color: colors.success,
     lineHeight: 19,
   },
   goldenRuleBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
     marginTop: 4,
   },
   goldenRuleText: {
     flex: 1,
     flexShrink: 1,
     fontSize: 12,
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     lineHeight: 18,
   },
   closeSheetBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
@@ -256,6 +260,6 @@ const styles = StyleSheet.create({
   closeSheetBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
 });

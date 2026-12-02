@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe } from '../types';
-import { Colors, Shadows } from '../constants/theme';
+import { ThemeColors } from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 import { getRecipeImage } from '../constants/recipeImages';
 
 interface RecipeCardProps {
@@ -28,6 +29,8 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
   missingIngredients,
   index = 0,
 }) => {
+  const { colors, shadows } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [scaleAnim] = useState(() => new Animated.Value(1));
   const [bookmarkScale] = useState(() => new Animated.Value(1));
   const [fadeAnim] = useState(() => new Animated.Value(0));
@@ -108,7 +111,7 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
           onPress={onPress}
           onPressIn={handlePressIn}
           onPressOut={handlePressOut}
-          style={[styles.pantryCard, Shadows.card]}
+          style={[styles.pantryCard, shadows.card]}
         >
           <View style={styles.pantryCardHeader}>
             {getRecipeImage(recipe.id, recipe.imageUri) && (
@@ -136,7 +139,7 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
           )}
 
           <View style={styles.substituteNoteRow}>
-            <Ionicons name="information-circle-outline" size={14} color="#059669" />
+            <Ionicons name="information-circle-outline" size={14} color={colors.success} />
             <Text style={styles.substituteNoteText}>
               Offline pantry substitutes available inside
             </Text>
@@ -159,7 +162,7 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        style={[styles.card, Shadows.card]}
+        style={[styles.card, shadows.card]}
       >
         <View style={styles.mainRow}>
           {/* Left Icon / Dish Image */}
@@ -176,7 +179,7 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
               <Ionicons
                 name={(recipe.iconName as any) || 'restaurant-outline'}
                 size={22}
-                color={Colors.primary}
+                color={colors.primary}
               />
             )}
           </View>
@@ -199,7 +202,7 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
               </View>
 
               <View style={styles.timePill}>
-                <Ionicons name="time-outline" size={12} color={Colors.textSecondary} />
+                <Ionicons name="time-outline" size={12} color={colors.textSecondary} />
                 <Text style={styles.timeText}>{recipe.totalTimeMins}m</Text>
               </View>
 
@@ -220,7 +223,7 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
                 <Ionicons
                   name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
                   size={20}
-                  color={isBookmarked ? Colors.primary : Colors.textMuted}
+                  color={isBookmarked ? colors.primary : colors.textMuted}
                 />
               </Animated.View>
             </TouchableOpacity>
@@ -233,15 +236,16 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
 
 export const RecipeCard = React.memo(RecipeCardComponent);
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   card: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 14,
     marginHorizontal: 18,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   mainRow: {
     flexDirection: 'row',
@@ -252,7 +256,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -268,11 +272,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   subtitle: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   badgesRow: {
     flexDirection: 'row',
@@ -282,7 +286,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   pricePill: {
-    backgroundColor: '#FEF3F0',
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -290,13 +294,13 @@ const styles = StyleSheet.create({
   priceText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.primary,
+    color: colors.primary,
   },
   timePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -304,10 +308,10 @@ const styles = StyleSheet.create({
   timeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   skillPill: {
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.successSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -315,7 +319,7 @@ const styles = StyleSheet.create({
   skillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: Colors.accentGreenDark,
+    color: colors.success,
   },
   bookmarkBtn: {
     padding: 4,
@@ -323,13 +327,13 @@ const styles = StyleSheet.create({
 
   // Pantry Card styling (Screenshot 3)
   pantryCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 16,
     marginHorizontal: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 8,
   },
   pantryCardHeader: {
@@ -343,16 +347,16 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
   },
   pantryCardTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     flex: 1,
   },
   matchBadge: {
-    backgroundColor: '#374151',
+    backgroundColor: colors.pillSkill,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -360,21 +364,21 @@ const styles = StyleSheet.create({
   matchBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
   missingText: {
     fontSize: 12,
-    color: '#DC2626',
+    color: colors.danger,
     lineHeight: 16,
   },
   missingLabel: {
     fontWeight: '700',
-    color: '#DC2626',
+    color: colors.danger,
   },
   readyText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.accentGreenDark,
+    color: colors.success,
   },
   substituteNoteRow: {
     flexDirection: 'row',
@@ -384,7 +388,7 @@ const styles = StyleSheet.create({
   },
   substituteNoteText: {
     fontSize: 11,
-    color: '#059669',
+    color: colors.success,
     fontWeight: '500',
   },
 });

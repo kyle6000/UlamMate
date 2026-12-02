@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -26,7 +26,8 @@ import {
   subscribeCookingHistory,
   useBookmarks,
 } from '../../src/db';
-import { Colors, Shadows } from '../../src/constants/theme';
+import { ThemeColors } from '../../src/constants/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 import { getRecipeImage } from '../../src/constants/recipeImages';
 import { HamburgerMenuButton, useSideNav } from '../../src/context/SideNavContext';
 import { CookingActivityChart } from '../../src/components/CookingActivityChart';
@@ -117,6 +118,8 @@ export default function KusinaDashboardScreen() {
   const insets = useSafeAreaInsets();
   const { bookmarks } = useBookmarks();
   const { width } = useWindowDimensions();
+  const { colors, shadows, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const isNarrow = width < 340;
 
   const [userName, setUserName] = useState<string | null>(null);
@@ -280,10 +283,10 @@ export default function KusinaDashboardScreen() {
 
         {/* Time-Based Dish Suggestion (cached per time-of-day) */}
         {!suggestionDismissed && suggestedRecipe && (
-          <View style={[styles.suggestionCard, Shadows.hero]}>
+          <View style={[styles.suggestionCard, shadows.hero]}>
             <View style={styles.suggestionTopRow}>
               <View style={styles.periodPill}>
-                <Ionicons name={timeCtx.icon} size={13} color={Colors.white} />
+                <Ionicons name={timeCtx.icon} size={13} color={colors.white} />
                 <Text style={styles.periodPillText}>{timeCtx.periodLabel}</Text>
               </View>
               <TouchableOpacity
@@ -308,7 +311,7 @@ export default function KusinaDashboardScreen() {
                   <Ionicons
                     name={(suggestedRecipe.iconName as any) || 'restaurant'}
                     size={28}
-                    color={Colors.primary}
+                    color={colors.primary}
                   />
                 </View>
               )}
@@ -330,7 +333,7 @@ export default function KusinaDashboardScreen() {
               onPress={() => router.push(`/recipe/${suggestedRecipe.id}`)}
               style={styles.cookThisBtn}
             >
-              <Ionicons name="restaurant-outline" size={16} color={Colors.primary} />
+              <Ionicons name="restaurant-outline" size={16} color={colors.primary} />
               <Text style={styles.cookThisBtnText}>View Recipe</Text>
             </TouchableOpacity>
           </View>
@@ -348,10 +351,10 @@ export default function KusinaDashboardScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(tabs)/decide')}
-            style={[styles.dashCard, Shadows.card, isNarrow && { width: '100%' }]}
+            style={[styles.dashCard, shadows.card, isNarrow && { width: '100%' }]}
           >
-            <View style={[styles.dashIconBox, { backgroundColor: Colors.primaryLight }]}>
-              <Ionicons name="sparkles" size={22} color={Colors.primary} />
+            <View style={[styles.dashIconBox, { backgroundColor: colors.primarySoft }]}>
+              <Ionicons name="sparkles" size={22} color={colors.primary} />
             </View>
             <Text style={styles.dashCardTitle}>Decide My Ulam</Text>
             <Text style={styles.dashCardDesc}>
@@ -362,10 +365,10 @@ export default function KusinaDashboardScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(tabs)/pantry')}
-            style={[styles.dashCard, Shadows.card, isNarrow && { width: '100%' }]}
+            style={[styles.dashCard, shadows.card, isNarrow && { width: '100%' }]}
           >
-            <View style={[styles.dashIconBox, { backgroundColor: Colors.accentGreenLight }]}>
-              <Ionicons name="basket" size={22} color={Colors.accentGreenDark} />
+            <View style={[styles.dashIconBox, { backgroundColor: colors.successSoft }]}>
+              <Ionicons name="basket" size={22} color={colors.success} />
             </View>
             <Text style={styles.dashCardTitle}>Pantry Match</Text>
             <Text style={styles.dashCardDesc}>
@@ -376,10 +379,10 @@ export default function KusinaDashboardScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(tabs)/plano' as any)}
-            style={[styles.dashCard, Shadows.card, isNarrow && { width: '100%' }]}
+            style={[styles.dashCard, shadows.card, isNarrow && { width: '100%' }]}
           >
-            <View style={[styles.dashIconBox, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="calendar" size={22} color="#D97706" />
+            <View style={[styles.dashIconBox, { backgroundColor: colors.warningSoft }]}>
+              <Ionicons name="calendar" size={22} color={colors.warning} />
             </View>
             <Text style={styles.dashCardTitle}>Plano & Palengke</Text>
             <Text style={styles.dashCardDesc}>
@@ -390,10 +393,15 @@ export default function KusinaDashboardScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(tabs)/saved')}
-            style={[styles.dashCard, Shadows.card, isNarrow && { width: '100%' }]}
+            style={[styles.dashCard, shadows.card, isNarrow && { width: '100%' }]}
           >
-            <View style={[styles.dashIconBox, { backgroundColor: '#E0E7FF' }]}>
-              <Ionicons name="bookmark" size={22} color="#4338CA" />
+            <View
+              style={[
+                styles.dashIconBox,
+                { backgroundColor: isDark ? '#252B48' : '#E0E7FF' },
+              ]}
+            >
+              <Ionicons name="bookmark" size={22} color={isDark ? '#818CF8' : '#4338CA'} />
             </View>
             <Text style={styles.dashCardTitle}>
               Favorites ({bookmarks.length})
@@ -408,10 +416,11 @@ export default function KusinaDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   container: {
     flex: 1,
@@ -445,28 +454,28 @@ const styles = StyleSheet.create({
   greetingTitle: {
     fontSize: 21,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     letterSpacing: -0.3,
   },
   greetingSubtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   aboutBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   suggestionCard: {
     marginHorizontal: 18,
     marginBottom: 20,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 20,
     padding: 16,
     gap: 12,
@@ -488,7 +497,7 @@ const styles = StyleSheet.create({
   periodPillText: {
     fontSize: 10,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
     letterSpacing: 0.4,
   },
   suggestionBodyRow: {
@@ -500,13 +509,13 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 14,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   suggestionIconFallback: {
     width: 72,
     height: 72,
     borderRadius: 14,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -517,7 +526,7 @@ const styles = StyleSheet.create({
   suggestionTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
   },
   suggestionSubtitle: {
     fontSize: 12,
@@ -535,19 +544,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 12,
     paddingVertical: 10,
   },
   cookThisBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: Colors.primary,
+    color: colors.primary,
   },
   sectionLabel: {
     fontSize: 15,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     paddingHorizontal: 20,
     marginBottom: 10,
   },
@@ -560,11 +569,11 @@ const styles = StyleSheet.create({
   dashCard: {
     width: '48%',
     flexGrow: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 8,
   },
   dashIconBox: {
@@ -577,11 +586,11 @@ const styles = StyleSheet.create({
   dashCardTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   dashCardDesc: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 16,
   },
   drawerOverlay: {
@@ -591,16 +600,16 @@ const styles = StyleSheet.create({
   },
   drawerBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(26, 31, 29, 0.45)',
+    backgroundColor: colors.overlay,
   },
   drawerPanel: {
     width: '78%',
     maxWidth: 300,
     height: '100%',
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
     paddingHorizontal: 18,
     borderLeftWidth: 1,
-    borderLeftColor: Colors.borderWarm,
+    borderLeftColor: colors.border,
     shadowColor: '#000',
     shadowOffset: { width: -4, height: 0 },
     shadowOpacity: 0.14,
@@ -613,23 +622,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderWarm,
+    borderBottomColor: colors.border,
   },
   drawerBrand: {
     fontSize: 20,
     fontWeight: '800',
-    color: Colors.primary,
+    color: colors.primary,
   },
   drawerTagline: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   drawerCloseBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -641,11 +650,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   drawerItemIcon: {
     width: 40,
@@ -661,22 +670,22 @@ const styles = StyleSheet.create({
   drawerItemTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   drawerItemSub: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   drawerFooter: {
     marginTop: 'auto',
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: Colors.borderWarm,
+    borderTopColor: colors.border,
     alignItems: 'center',
   },
   drawerVersion: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     fontWeight: '600',
   },
 });

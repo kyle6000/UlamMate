@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RecipeIngredient } from '../types';
-import { Colors, Shadows } from '../constants/theme';
+import { ThemeColors } from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface SubstituteModalProps {
   visible: boolean;
@@ -30,6 +31,8 @@ export const SubstituteModal: React.FC<SubstituteModalProps> = ({
   onClose,
 }) => {
   const { width, height } = useWindowDimensions();
+  const { colors, shadows } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const isCompact = width < 360;
 
   if (!ingredient) return null;
@@ -45,7 +48,7 @@ export const SubstituteModal: React.FC<SubstituteModalProps> = ({
         <View
           style={[
             styles.modalCard,
-            Shadows.popover,
+            shadows.popover,
             {
               maxHeight: Math.round(height * 0.85),
               padding: isCompact ? 16 : 20,
@@ -55,7 +58,7 @@ export const SubstituteModal: React.FC<SubstituteModalProps> = ({
           {/* Header */}
           <View style={styles.headerRow}>
             <View style={styles.iconCircle}>
-              <Ionicons name="swap-horizontal" size={20} color={Colors.primary} />
+              <Ionicons name="swap-horizontal" size={20} color={colors.primary} />
             </View>
             <View style={styles.headerInfo}>
               <Text style={styles.headerTag}>HOUSEHOLD SUBSTITUTES</Text>
@@ -64,7 +67,7 @@ export const SubstituteModal: React.FC<SubstituteModalProps> = ({
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={22} color={Colors.textMuted} />
+              <Ionicons name="close" size={22} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -77,14 +80,14 @@ export const SubstituteModal: React.FC<SubstituteModalProps> = ({
           {activeSubstitute && (
             <View style={styles.activeSwapBanner}>
               <View style={styles.activeSwapInfo}>
-                <Ionicons name="checkmark-circle" size={16} color={Colors.accentGreenDark} />
+                <Ionicons name="checkmark-circle" size={16} color={colors.success} />
                 <Text style={styles.activeSwapText}>
                   Currently using: <Text style={{ fontWeight: '800' }}>{activeSubstitute}</Text>
                 </Text>
               </View>
               {onRestoreOriginal && (
                 <TouchableOpacity onPress={onRestoreOriginal} style={styles.restoreBtn}>
-                  <Ionicons name="refresh" size={13} color={Colors.primaryDark} />
+                  <Ionicons name="refresh" size={13} color={colors.primary} />
                   <Text style={styles.restoreBtnText}>Restore Original</Text>
                 </TouchableOpacity>
               )}
@@ -128,7 +131,7 @@ export const SubstituteModal: React.FC<SubstituteModalProps> = ({
                       <Ionicons
                         name={isSelected ? 'checkmark-circle' : 'chevron-forward'}
                         size={18}
-                        color={isSelected ? Colors.accentGreenDark : Colors.textMuted}
+                        color={isSelected ? colors.success : colors.textMuted}
                       />
                     </TouchableOpacity>
                   );
@@ -157,10 +160,11 @@ export const SubstituteModal: React.FC<SubstituteModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(25, 20, 15, 0.55)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -168,10 +172,10 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 420,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   headerRow: {
     flexDirection: 'row',
@@ -183,7 +187,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -195,13 +199,13 @@ const styles = StyleSheet.create({
   headerTag: {
     fontSize: 10,
     fontWeight: '800',
-    color: Colors.primaryDark,
+    color: colors.primary,
     letterSpacing: 0.6,
   },
   ingredientName: {
     fontSize: 16,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     flexShrink: 1,
   },
   closeBtn: {
@@ -212,31 +216,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   amountLabel: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   amountValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     flexShrink: 1,
   },
   activeSwapBanner: {
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.successSoft,
     borderRadius: 10,
     padding: 10,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#C3E0C9',
+    borderColor: colors.success,
     gap: 8,
   },
   activeSwapInfo: {
@@ -248,29 +252,29 @@ const styles = StyleSheet.create({
     flex: 1,
     flexShrink: 1,
     fontSize: 12,
-    color: Colors.accentGreenDark,
+    color: colors.success,
   },
   restoreBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 4,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
   },
   restoreBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: colors.primary,
   },
   substitutesHeading: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     marginBottom: 10,
   },
   listScroll: {
@@ -283,21 +287,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.successSoft,
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#C3E0C9',
+    borderColor: colors.border,
   },
   substituteRowSelected: {
     borderWidth: 2,
-    borderColor: Colors.accentGreenDark,
+    borderColor: colors.success,
   },
   subNumber: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: Colors.accentGreenDark,
+    backgroundColor: colors.accentGreenDark,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -305,7 +309,7 @@ const styles = StyleSheet.create({
   subNumberText: {
     fontSize: 11,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
   },
   subContent: {
     flex: 1,
@@ -314,29 +318,29 @@ const styles = StyleSheet.create({
   subName: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.accentGreenDark,
+    color: colors.success,
     flexShrink: 1,
   },
   subHint: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
     lineHeight: 16,
     flexShrink: 1,
   },
   noSubBox: {
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     padding: 12,
     borderRadius: 10,
     marginBottom: 18,
   },
   noSubText: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 18,
   },
   doneBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
@@ -344,6 +348,6 @@ const styles = StyleSheet.create({
   doneBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
 });

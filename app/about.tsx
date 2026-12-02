@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -12,7 +12,8 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Shadows } from '../src/constants/theme';
+import { ThemeColors } from '../src/constants/theme';
+import { useTheme } from '../src/context/ThemeContext';
 import { useSideNav } from '../src/context/SideNavContext';
 import {
   disableMealNotifications,
@@ -25,6 +26,8 @@ export default function AboutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { openDrawer } = useSideNav();
+  const { colors, shadows, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [notifsEnabled, setNotifsEnabled] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
 
@@ -98,7 +101,7 @@ export default function AboutScreen() {
             style={styles.backRow}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons name="arrow-back" size={20} color={Colors.textCharcoal} />
+            <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
             <Text style={styles.backText}>Back to Menu</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>About UlamMate</Text>
@@ -108,13 +111,13 @@ export default function AboutScreen() {
         </View>
 
         {/* What UlamMate Does */}
-        <View style={[styles.infoSection, Shadows.card]}>
+        <View style={[styles.infoSection, shadows.card]}>
           <Text style={styles.sectionHeading}>What makes UlamMate special?</Text>
 
           {/* Feature 1 */}
           <View style={styles.featureRow}>
-            <View style={[styles.featureIconBox, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="restaurant" size={20} color="#D97706" />
+            <View style={[styles.featureIconBox, { backgroundColor: colors.warningSoft }]}>
+              <Ionicons name="restaurant" size={20} color={colors.warning} />
             </View>
             <View style={styles.featureTextCol}>
               <Text style={styles.featureTitle}>35 Everyday Filipino Recipes</Text>
@@ -126,8 +129,8 @@ export default function AboutScreen() {
 
           {/* Feature 2 */}
           <View style={styles.featureRow}>
-            <View style={[styles.featureIconBox, { backgroundColor: '#DCFCE7' }]}>
-              <Ionicons name="basket" size={20} color="#15803D" />
+            <View style={[styles.featureIconBox, { backgroundColor: colors.successSoft }]}>
+              <Ionicons name="basket" size={20} color={colors.success} />
             </View>
             <View style={styles.featureTextCol}>
               <Text style={styles.featureTitle}>Pantry Ingredient Matcher</Text>
@@ -139,8 +142,8 @@ export default function AboutScreen() {
 
           {/* Feature 3 */}
           <View style={styles.featureRow}>
-            <View style={[styles.featureIconBox, { backgroundColor: '#FEE2E2' }]}>
-              <Ionicons name="sparkles" size={20} color="#DC2626" />
+            <View style={[styles.featureIconBox, { backgroundColor: colors.mistakeBg }]}>
+              <Ionicons name="sparkles" size={20} color={colors.danger} />
             </View>
             <View style={styles.featureTextCol}>
               <Text style={styles.featureTitle}>Zero-Stress Decision Maker</Text>
@@ -152,8 +155,13 @@ export default function AboutScreen() {
 
           {/* Feature 4 */}
           <View style={styles.featureRow}>
-            <View style={[styles.featureIconBox, { backgroundColor: '#E0E7FF' }]}>
-              <Ionicons name="cloud-offline" size={20} color="#4338CA" />
+            <View
+              style={[
+                styles.featureIconBox,
+                { backgroundColor: isDark ? '#252B48' : '#E0E7FF' },
+              ]}
+            >
+              <Ionicons name="cloud-offline" size={20} color={isDark ? '#818CF8' : '#4338CA'} />
             </View>
             <View style={styles.featureTextCol}>
               <Text style={styles.featureTitle}>100% Offline & Private</Text>
@@ -165,7 +173,7 @@ export default function AboutScreen() {
         </View>
 
         {/* Meal Notifications Settings */}
-        <View style={[styles.infoSection, Shadows.card]}>
+        <View style={[styles.infoSection, shadows.card]}>
           <Text style={styles.sectionHeading}>Meal Reminders</Text>
           <View style={styles.notifSettingRow}>
             <View style={styles.featureTextCol}>
@@ -178,8 +186,8 @@ export default function AboutScreen() {
               value={notifsEnabled}
               onValueChange={handleToggleNotifications}
               disabled={notifBusy}
-              trackColor={{ false: Colors.pillInactiveBorder, true: Colors.primarySoftBorder }}
-              thumbColor={notifsEnabled ? Colors.primary : Colors.textMuted}
+              trackColor={{ false: colors.pillInactiveBorder, true: colors.primarySoftBorder }}
+              thumbColor={notifsEnabled ? colors.primary : colors.textMuted}
             />
           </View>
           {Platform.OS !== 'web' && (
@@ -188,7 +196,7 @@ export default function AboutScreen() {
               style={styles.testNotifBtn}
               activeOpacity={0.85}
             >
-              <Ionicons name="notifications-outline" size={16} color={Colors.primary} />
+              <Ionicons name="notifications-outline" size={16} color={colors.primary} />
               <Text style={styles.testNotifBtnText}>Send Test Notification</Text>
             </TouchableOpacity>
           )}
@@ -211,10 +219,11 @@ export default function AboutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   container: {
     flex: 1,
@@ -239,25 +248,25 @@ const styles = StyleSheet.create({
   backText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   headerTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   headerSubtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
     lineHeight: 18,
   },
   infoSection: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 20,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 16,
   },
   notifSettingRow: {
@@ -275,19 +284,19 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
   },
   testNotifBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.primary,
+    color: colors.primary,
   },
   sectionHeading: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   featureRow: {
@@ -310,11 +319,11 @@ const styles = StyleSheet.create({
   featureTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   featureDesc: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 18,
   },
   footer: {
@@ -325,16 +334,16 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   copyrightText: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   footerVersionText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 2,
   },
 });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -29,7 +29,8 @@ import {
 import { StepTimer } from '../../src/components/StepTimer';
 import { SubstituteModal } from '../../src/components/SubstituteModal';
 import { TroubleshootModal } from '../../src/components/TroubleshootModal';
-import { Colors, Shadows } from '../../src/constants/theme';
+import { ThemeColors } from '../../src/constants/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 import { getRecipeImage } from '../../src/constants/recipeImages';
 import {
   ActiveSwap,
@@ -40,6 +41,8 @@ export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const { colors, shadows, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const isCompact = width < 360;
 
   const { isBookmarked, toggleBookmark: toggleBm } = useBookmarks();
@@ -158,7 +161,7 @@ export default function RecipeDetailScreen() {
   if (loading || !recipe) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <Ionicons name="restaurant-outline" size={48} color={Colors.primary} />
+        <Ionicons name="restaurant-outline" size={48} color={colors.primary} />
         <Text style={styles.loadingText}>Loading recipe...</Text>
       </SafeAreaView>
     );
@@ -341,16 +344,26 @@ export default function RecipeDetailScreen() {
   const getHeatBadgeProps = (heat: string) => {
     switch (heat) {
       case 'High':
-        return { bg: '#FEE2E2', text: '#991B1B', label: 'High Flame' };
+        return isDark
+          ? { bg: '#3B1818', text: '#FCA5A5', label: 'High Flame' }
+          : { bg: '#FEE2E2', text: '#991B1B', label: 'High Flame' };
       case 'Medium-High':
-        return { bg: '#FFEDD5', text: '#9A3412', label: 'Medium-High' };
+        return isDark
+          ? { bg: '#3A2112', text: '#FDBA74', label: 'Medium-High' }
+          : { bg: '#FFEDD5', text: '#9A3412', label: 'Medium-High' };
       case 'Medium':
-        return { bg: '#FEF3C7', text: '#92400E', label: 'Medium Flame' };
+        return isDark
+          ? { bg: '#382810', text: '#FDE68A', label: 'Medium Flame' }
+          : { bg: colors.warningSoft, text: '#92400E', label: 'Medium Flame' };
       case 'Medium-Low':
       case 'Low':
-        return { bg: '#E0F2FE', text: '#075985', label: 'Low Simmer' };
+        return isDark
+          ? { bg: '#142B3A', text: '#7DD3FC', label: 'Low Simmer' }
+          : { bg: '#E0F2FE', text: '#075985', label: 'Low Simmer' };
       default:
-        return { bg: '#F3F4F6', text: '#374151', label: 'Heat Off' };
+        return isDark
+          ? { bg: colors.surfaceElevated, text: colors.textSecondary, label: 'Heat Off' }
+          : { bg: '#F3F4F6', text: '#374151', label: 'Heat Off' };
     }
   };
 
@@ -363,7 +376,7 @@ export default function RecipeDetailScreen() {
             <Ionicons
               name={mode === 'cooking' ? 'chevron-back' : 'arrow-back'}
               size={22}
-              color={Colors.textCharcoal}
+              color={colors.textCharcoal}
             />
             <Text style={styles.navBackText}>
               {mode === 'cooking' ? 'Overview' : 'Back'}
@@ -394,7 +407,7 @@ export default function RecipeDetailScreen() {
             <Ionicons
               name={bookmarked ? 'bookmark' : 'bookmark-outline'}
               size={22}
-              color={bookmarked ? Colors.primary : Colors.textCharcoal}
+              color={bookmarked ? colors.primary : colors.textCharcoal}
             />
           </TouchableOpacity>
         </View>
@@ -411,7 +424,7 @@ export default function RecipeDetailScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Hero Recipe Card */}
-          <View style={[styles.heroCard, Shadows.card]}>
+          <View style={[styles.heroCard, shadows.card]}>
             {getRecipeImage(recipe.id, recipe.imageUri) && (
               <Image
                 source={getRecipeImage(recipe.id, recipe.imageUri)!}
@@ -430,7 +443,7 @@ export default function RecipeDetailScreen() {
                   <Ionicons
                     name={(recipe.iconName as any) || 'restaurant-outline'}
                     size={36}
-                    color={recipe.accentColor || Colors.primary}
+                    color={recipe.accentColor || colors.primary}
                   />
                 </View>
               )}
@@ -444,21 +457,21 @@ export default function RecipeDetailScreen() {
             {/* Badges row */}
             <View style={styles.badgesRow}>
               <View style={[styles.metaBadge, styles.budgetMeta]}>
-                <Ionicons name="pricetag-outline" size={14} color={Colors.primaryDark} />
+                <Ionicons name="pricetag-outline" size={14} color={colors.primaryDark} />
                 <Text style={styles.budgetMetaText}>
                   ~₱{recipe.estimatedCostPhp * servingMultiplier}
                 </Text>
               </View>
 
               <View style={[styles.metaBadge, styles.timeMeta]}>
-                <Ionicons name="time-outline" size={14} color={Colors.tagTime} />
+                <Ionicons name="time-outline" size={14} color={colors.tagTime} />
                 <Text style={styles.timeMetaText}>
                   {scaledTotalMins} mins total ({scaledPrepMins}m prep / {scaledCookMins}m cook)
                 </Text>
               </View>
 
               <View style={[styles.metaBadge, styles.skillMeta]}>
-                <Ionicons name="trophy-outline" size={14} color={Colors.accentGreenDark} />
+                <Ionicons name="trophy-outline" size={14} color={colors.accentGreenDark} />
                 <Text style={styles.skillMetaText}>{recipe.skillLevel}</Text>
               </View>
             </View>
@@ -470,7 +483,7 @@ export default function RecipeDetailScreen() {
 
             {/* Why It Fits Callout */}
             <View style={styles.whyBox}>
-              <Ionicons name="heart" size={16} color={Colors.primary} />
+              <Ionicons name="heart" size={16} color={colors.primary} />
               <Text style={styles.whyText}>{recipe.whyItFits}</Text>
             </View>
 
@@ -504,7 +517,7 @@ export default function RecipeDetailScreen() {
                   style={styles.customDeleteBtn}
                   activeOpacity={0.85}
                 >
-                  <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                  <Ionicons name="trash-outline" size={15} color={colors.danger} />
                   <Text style={styles.customDeleteText}>Delete</Text>
                 </TouchableOpacity>
               </View>
@@ -517,23 +530,23 @@ export default function RecipeDetailScreen() {
               style={{
                 marginHorizontal: 18,
                 marginBottom: 14,
-                backgroundColor: '#FFF6EC',
+                backgroundColor: colors.primarySoft,
                 borderRadius: 14,
                 padding: 14,
                 borderWidth: 1,
-                borderColor: Colors.primarySoftBorder,
+                borderColor: colors.primarySoftBorder,
                 gap: 6,
               }}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.primaryDark }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primaryDark }}>
                   💡 Built-In Kusina Helpers
                 </Text>
                 <TouchableOpacity onPress={dismissHelpersCallout} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Ionicons name="close" size={18} color={Colors.textSecondary} />
+                  <Ionicons name="close" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
-              <Text style={{ fontSize: 12, color: Colors.textCharcoal, lineHeight: 17 }}>
+              <Text style={{ fontSize: 12, color: colors.textCharcoal, lineHeight: 17 }}>
                 • <Text style={{ fontWeight: '700' }}>Instant Ingredient Substitutes:</Text> Tap any ingredient below for offline household swaps.{'\n'}
                 • <Text style={{ fontWeight: '700' }}>Hands-Free Step Timers:</Text> Tap Start Cooking to launch countdown timers on timed steps.
               </Text>
@@ -588,7 +601,7 @@ export default function RecipeDetailScreen() {
 
           {/* Substitutes hint banner */}
           <View style={styles.subHintBanner}>
-            <Ionicons name="swap-horizontal" size={16} color={Colors.accentGreenDark} />
+            <Ionicons name="swap-horizontal" size={16} color={colors.accentGreenDark} />
             <Text style={styles.subHintBannerText}>
               Missing something? Tap Substitutes on any ingredient to swap it across the checklist & cooking steps.
             </Text>
@@ -612,14 +625,14 @@ export default function RecipeDetailScreen() {
                 onPress={handleRestoreAll}
                 style={styles.restoreInlineBtn}
               >
-                <Ionicons name="refresh" size={13} color={Colors.primaryDark} />
+                <Ionicons name="refresh" size={13} color={colors.primaryDark} />
                 <Text style={styles.restoreInlineText}>Restore All</Text>
               </TouchableOpacity>
             </View>
           )}
 
           {/* Ingredients list (clean list without non-functional checkboxes) */}
-          <View style={[styles.ingredientsCard, Shadows.card]}>
+          <View style={[styles.ingredientsCard, shadows.card]}>
             {recipe.ingredients.map((ing, idx) => {
               const swap = activeSwaps[ing.id];
               const isSwapped = !!swap;
@@ -675,7 +688,7 @@ export default function RecipeDetailScreen() {
                       <Ionicons
                         name="swap-horizontal"
                         size={13}
-                        color={Colors.primary}
+                        color={colors.primary}
                       />
                       <Text style={styles.subBadgeBtnText}>
                         {isSwapped ? 'Change' : 'Substitutes'}
@@ -694,7 +707,7 @@ export default function RecipeDetailScreen() {
               onPress={handleStartCooking}
               style={styles.startCookingBtn}
             >
-              <Ionicons name="play" size={20} color={Colors.white} />
+              <Ionicons name="play" size={20} color={colors.white} />
               <Text style={styles.startCookingBtnText}>
                 Start Cooking Step-by-Step
               </Text>
@@ -705,7 +718,7 @@ export default function RecipeDetailScreen() {
               onPress={() => setTroubleshootVisible(true)}
               style={styles.uhOhBtn}
             >
-              <Ionicons name="medkit-outline" size={18} color="#DC2626" />
+              <Ionicons name="medkit-outline" size={18} color={colors.danger} />
               <Text style={styles.uhOhBtnText}>Uh-Oh, Fix My Dish</Text>
             </TouchableOpacity>
           </View>
@@ -742,7 +755,7 @@ export default function RecipeDetailScreen() {
             contentContainerStyle={styles.activeStepContent}
             showsVerticalScrollIndicator={false}
           >
-            <View style={[styles.activeStepCard, Shadows.card]}>
+            <View style={[styles.activeStepCard, shadows.card]}>
               {/* Heat level badge + AI Text-to-Speech Button */}
               <View style={styles.stepBadgeHeader}>
                 {currentStep.heatLevel ? (
@@ -786,7 +799,7 @@ export default function RecipeDetailScreen() {
                   <Ionicons
                     name={isSpeaking ? 'volume-high' : 'volume-medium-outline'}
                     size={16}
-                    color={isSpeaking ? Colors.white : Colors.primaryDark}
+                    color={isSpeaking ? colors.white : colors.primaryDark}
                   />
                   <Text
                     style={[
@@ -808,7 +821,7 @@ export default function RecipeDetailScreen() {
               {stepSensoryDisplay ? (
                 <View style={styles.sensoryCueBox}>
                   <View style={styles.sensoryCueHeader}>
-                    <Ionicons name="eye" size={16} color={Colors.accentGreenDark} />
+                    <Ionicons name="eye" size={16} color={colors.accentGreenDark} />
                     <Text style={styles.sensoryCueHeading}>
                       WHAT TO LOOK, SMELL & HEAR FOR
                     </Text>
@@ -845,7 +858,7 @@ export default function RecipeDetailScreen() {
               onPress={() => setTroubleshootVisible(true)}
               style={styles.cookingRescueBtn}
             >
-              <Ionicons name="medkit-outline" size={16} color="#DC2626" />
+              <Ionicons name="medkit-outline" size={16} color={colors.danger} />
               <Text style={styles.cookingRescueBtnText}>
                 Uh-Oh, Something wrong? Fix My Dish
               </Text>
@@ -866,7 +879,7 @@ export default function RecipeDetailScreen() {
                 name="arrow-back"
                 size={18}
                 color={
-                  currentStepIndex === 0 ? Colors.textMuted : Colors.textCharcoal
+                  currentStepIndex === 0 ? colors.textMuted : colors.textCharcoal
                 }
               />
               <Text
@@ -886,7 +899,7 @@ export default function RecipeDetailScreen() {
                 style={styles.stepNextBtn}
               >
                 <Text style={styles.stepNextBtnText}>Next Step</Text>
-                <Ionicons name="arrow-forward" size={18} color={Colors.white} />
+                <Ionicons name="arrow-forward" size={18} color={colors.white} />
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
@@ -894,7 +907,7 @@ export default function RecipeDetailScreen() {
                 onPress={handleFinishCooking}
                 style={styles.finishCookingBtn}
               >
-                <Ionicons name="checkmark-done" size={20} color={Colors.white} />
+                <Ionicons name="checkmark-done" size={20} color={colors.white} />
                 <Text style={styles.finishCookingBtnText}>
                   Finish & Log Ulam!
                 </Text>
@@ -938,9 +951,9 @@ export default function RecipeDetailScreen() {
         onRequestClose={() => setLeaveConfirmVisible(false)}
       >
         <View style={styles.confirmOverlay}>
-          <View style={[styles.confirmCard, Shadows.popover]}>
+          <View style={[styles.confirmCard, shadows.popover]}>
             <View style={styles.confirmIconBox}>
-              <Ionicons name="timer-outline" size={28} color="#D97706" />
+              <Ionicons name="timer-outline" size={28} color={colors.warning} />
             </View>
             <Text style={styles.confirmTitle}>Timer Is Still Running</Text>
             <Text style={styles.confirmBody}>
@@ -970,9 +983,9 @@ export default function RecipeDetailScreen() {
       {/* Cooking Complete Celebration Modal */}
       {cookingCompleteVisible && (
         <View style={styles.celebrationOverlay}>
-          <View style={[styles.celebrationCard, Shadows.popover]}>
+          <View style={[styles.celebrationCard, shadows.popover]}>
             <View style={styles.celebrationIconBox}>
-              <Ionicons name="restaurant" size={38} color={Colors.white} />
+              <Ionicons name="restaurant" size={38} color={colors.white} />
             </View>
             <Text style={styles.celebrationTitle}>Kainan Na! Delicious Work!</Text>
             <Text style={styles.celebrationSubtitle}>
@@ -987,7 +1000,7 @@ export default function RecipeDetailScreen() {
                 }}
                 style={styles.viewHistoryBtn}
               >
-                <Ionicons name="time" size={16} color={Colors.primary} />
+                <Ionicons name="time" size={16} color={colors.primary} />
                 <Text style={styles.viewHistoryBtnText}>View Cooking Log</Text>
               </TouchableOpacity>
 
@@ -1009,10 +1022,11 @@ export default function RecipeDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
@@ -1023,7 +1037,7 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 15,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   navBar: {
     flexDirection: 'row',
@@ -1032,8 +1046,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderWarm,
-    backgroundColor: Colors.surface,
+    borderBottomColor: colors.borderWarm,
+    backgroundColor: colors.surface,
   },
   navSideLeft: {
     width: 92,
@@ -1052,7 +1066,7 @@ const styles = StyleSheet.create({
   navBackText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   navCenter: {
     flex: 1,
@@ -1062,29 +1076,29 @@ const styles = StyleSheet.create({
   navTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   awakeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.accentGreenLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#C3E0C9',
+    borderColor: colors.success,
   },
   awakeDot: {
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: Colors.accentGreenDark,
+    backgroundColor: colors.accentGreenDark,
   },
   awakeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
   },
   navIconBtn: {
     padding: 6,
@@ -1097,11 +1111,11 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   heroCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     marginBottom: 20,
   },
   heroDishPhoto: {
@@ -1109,7 +1123,7 @@ const styles = StyleSheet.create({
     height: 180,
     borderRadius: 14,
     marginBottom: 14,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
   },
   heroTop: {
     flexDirection: 'row',
@@ -1135,19 +1149,19 @@ const styles = StyleSheet.create({
   heroCategory: {
     fontSize: 11,
     fontWeight: '800',
-    color: Colors.textMuted,
+    color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   heroTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
     marginTop: 2,
   },
   heroSubtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 18,
     marginTop: 4,
   },
@@ -1166,12 +1180,12 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   budgetMeta: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
   },
   budgetMetaText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: colors.primaryDark,
   },
   timeMeta: {
     backgroundColor: '#EDF2F7',
@@ -1179,19 +1193,19 @@ const styles = StyleSheet.create({
   timeMetaText: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.tagTime,
+    color: colors.tagTime,
   },
   skillMeta: {
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.accentGreenLight,
   },
   skillMetaText: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
   },
   priceDisclaimer: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     fontStyle: 'italic',
     marginBottom: 12,
     lineHeight: 15,
@@ -1200,16 +1214,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
     padding: 12,
     borderRadius: 12,
     borderLeftWidth: 3,
-    borderLeftColor: Colors.primary,
+    borderLeftColor: colors.primary,
   },
   whyText: {
     flex: 1,
     fontSize: 13,
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
     lineHeight: 18,
   },
   scalerRow: {
@@ -1224,19 +1238,19 @@ const styles = StyleSheet.create({
   sectionHeading: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   scalerSub: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   multiplierToggle: {
     flexDirection: 'row',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 10,
     padding: 3,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
   },
   multBtn: {
     paddingHorizontal: 10,
@@ -1244,77 +1258,77 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   multBtnActive: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   multBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   multBtnTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   subHintBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.accentGreenLight,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#C3E0C9',
+    borderColor: colors.success,
   },
   subHintBannerText: {
     flex: 1,
     fontSize: 12,
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
     fontWeight: '600',
   },
   activeSwapCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     padding: 12,
     borderRadius: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
   },
   activeSwapTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: Colors.primaryDark,
+    color: colors.primaryDark,
   },
   activeSwapSub: {
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 1,
   },
   restoreInlineBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
   },
   restoreInlineText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: colors.primaryDark,
   },
   ingredientsCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     marginBottom: 20,
     gap: 12,
   },
@@ -1328,13 +1342,13 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   ingDotOptional: {
-    backgroundColor: Colors.textMuted,
+    backgroundColor: colors.textMuted,
   },
   ingDotSwapped: {
-    backgroundColor: Colors.accentGreenDark,
+    backgroundColor: colors.accentGreenDark,
   },
   ingTextCol: {
     flex: 1,
@@ -1348,27 +1362,27 @@ const styles = StyleSheet.create({
   ingName: {
     fontSize: 14,
     fontWeight: '600',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   ingNameSwapped: {
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
     fontWeight: '700',
   },
   optionalPill: {
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
   },
   optionalPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   swappedPill: {
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.accentGreenLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -1376,16 +1390,16 @@ const styles = StyleSheet.create({
   swappedPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
   },
   ingAmount: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 1,
   },
   originalHint: {
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     fontStyle: 'italic',
     marginTop: 1,
   },
@@ -1393,7 +1407,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -1401,7 +1415,7 @@ const styles = StyleSheet.create({
   subBadgeBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: colors.primaryDark,
   },
   overviewActionRow: {
     gap: 10,
@@ -1411,14 +1425,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 16,
     paddingVertical: 16,
   },
   startCookingBtnText: {
     fontSize: 16,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
   },
   uhOhBtn: {
     flexDirection: 'row',
@@ -1429,12 +1443,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: colors.mistakeBorder,
   },
   uhOhBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#DC2626',
+    color: colors.danger,
   },
   cookingModeContainer: {
     flex: 1,
@@ -1442,9 +1456,9 @@ const styles = StyleSheet.create({
   stepProgressContainer: {
     paddingHorizontal: 20,
     paddingVertical: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderWarm,
+    borderBottomColor: colors.borderWarm,
     gap: 8,
   },
   stepProgressInfo: {
@@ -1455,11 +1469,11 @@ const styles = StyleSheet.create({
   stepProgressTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: Colors.primaryDark,
+    color: colors.primaryDark,
   },
   stepProgressDish: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   stepIndicatorBars: {
     flexDirection: 'row',
@@ -1469,14 +1483,14 @@ const styles = StyleSheet.create({
   stepBar: {
     flex: 1,
     height: '100%',
-    backgroundColor: Colors.borderWarm,
+    backgroundColor: colors.borderWarm,
     borderRadius: 2,
   },
   stepBarDone: {
-    backgroundColor: Colors.accentGreen,
+    backgroundColor: colors.accentGreen,
   },
   stepBarCurrent: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   activeStepScroll: {
     flex: 1,
@@ -1486,11 +1500,11 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
   },
   activeStepCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 22,
     padding: 20,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     gap: 14,
   },
   stepBadgeHeader: {
@@ -1516,37 +1530,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
   },
   ttsBtnActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
+    backgroundColor: colors.primary,
+    borderColor: colors.primaryDark,
   },
   ttsBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: colors.primaryDark,
   },
   ttsBtnTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   stepInstructionText: {
     fontSize: 17,
     fontWeight: '600',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
     lineHeight: 25,
   },
   sensoryCueBox: {
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.accentGreenLight,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#C3E0C9',
+    borderColor: colors.success,
     gap: 6,
   },
   sensoryCueHeader: {
@@ -1557,12 +1571,12 @@ const styles = StyleSheet.create({
   sensoryCueHeading: {
     fontSize: 11,
     fontWeight: '800',
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
     letterSpacing: 0.5,
   },
   sensoryCueText: {
     fontSize: 13,
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
     lineHeight: 18,
     fontStyle: 'italic',
   },
@@ -1573,15 +1587,15 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 16,
     paddingVertical: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: colors.mistakeBorder,
   },
   cookingRescueBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#DC2626',
+    color: colors.danger,
   },
   cookingBottomBar: {
     flexDirection: 'row',
@@ -1589,9 +1603,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: Colors.borderWarm,
+    borderTopColor: colors.borderWarm,
     gap: 12,
   },
   stepNavBtn: {
@@ -1601,9 +1615,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
   },
   stepNavBtnDisabled: {
     opacity: 0.4,
@@ -1611,10 +1625,10 @@ const styles = StyleSheet.create({
   stepNavBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   stepNavBtnTextDisabled: {
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   stepNextBtn: {
     flex: 1,
@@ -1622,14 +1636,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     paddingVertical: 14,
     borderRadius: 14,
   },
   stepNextBtnText: {
     fontSize: 15,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
   },
   finishCookingBtn: {
     flex: 1,
@@ -1637,14 +1651,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.accentGreenDark,
+    backgroundColor: colors.accentGreenDark,
     paddingVertical: 14,
     borderRadius: 14,
   },
   finishCookingBtnText: {
     fontSize: 15,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
   },
   confirmOverlay: {
     flex: 1,
@@ -1656,31 +1670,31 @@ const styles = StyleSheet.create({
   confirmCard: {
     width: '100%',
     maxWidth: 350,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 22,
     padding: 22,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     gap: 10,
   },
   confirmIconBox: {
     width: 54,
     height: 54,
     borderRadius: 27,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: colors.warningSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   confirmTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
     textAlign: 'center',
   },
   confirmBody: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -1694,27 +1708,27 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: 'center',
   },
   confirmKeepText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
   confirmLeaveBtn: {
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     alignItems: 'center',
   },
   confirmLeaveText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#DC2626',
+    color: colors.danger,
   },
   celebrationOverlay: {
     position: 'absolute',
@@ -1731,19 +1745,19 @@ const styles = StyleSheet.create({
   celebrationCard: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 24,
     padding: 24,
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
   },
   celebrationIconBox: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: Colors.accentGreenDark,
+    backgroundColor: colors.accentGreenDark,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -1751,12 +1765,12 @@ const styles = StyleSheet.create({
   celebrationTitle: {
     fontSize: 21,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
     textAlign: 'center',
   },
   celebrationSubtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -1770,19 +1784,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
   },
   viewHistoryBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: colors.primaryDark,
   },
   doneHomeBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: 'center',
@@ -1790,7 +1804,7 @@ const styles = StyleSheet.create({
   doneHomeBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
   customActionsRow: {
     flexDirection: 'row',
@@ -1805,14 +1819,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
   },
   customEditText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.primary,
+    color: colors.primary,
   },
   customDeleteBtn: {
     flexDirection: 'row',
@@ -1822,13 +1836,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: colors.mistakeBg,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: colors.mistakeBorder,
   },
   customDeleteText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#DC2626',
+    color: colors.danger,
   },
 });

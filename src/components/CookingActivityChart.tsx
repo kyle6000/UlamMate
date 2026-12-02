@@ -10,7 +10,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { CookingLogEntry } from '../types';
-import { Colors, Shadows } from '../constants/theme';
+import { ThemeColors } from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface CookingActivityChartProps {
   history: CookingLogEntry[];
@@ -46,6 +47,8 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
   onLogPress,
 }) => {
   const router = useRouter();
+  const { colors, shadows } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [mode, setMode] = useState<ChartMode>('weeks');
   const [selectedPeriodKey, setSelectedPeriodKey] = useState<string | null>(null);
 
@@ -213,7 +216,7 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
         onPress={onLogPress ?? (() => router.push('/(tabs)/decide'))}
         style={[
           styles.card,
-          Shadows.card,
+          shadows.card,
           {
             flexDirection: 'row',
             alignItems: 'center',
@@ -228,12 +231,12 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
             width: 38,
             height: 38,
             borderRadius: 10,
-            backgroundColor: Colors.primaryLight,
+            backgroundColor: colors.primarySoft,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Ionicons name="stats-chart" size={18} color={Colors.primary} />
+          <Ionicons name="stats-chart" size={18} color={colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.cardTitle, { fontSize: 14 }]}>Kusina Activity</Text>
@@ -241,18 +244,18 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
             Log your first cooked dish to unlock your Kusina activity graph
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
       </TouchableOpacity>
     );
   }
 
   return (
-    <View style={[styles.card, Shadows.card]}>
+    <View style={[styles.card, shadows.card]}>
       {/* Header Row */}
       <View style={styles.headerRow}>
         <View style={styles.titleCol}>
           <View style={styles.titleBadgeRow}>
-            <Ionicons name="stats-chart" size={16} color={Colors.primary} />
+            <Ionicons name="stats-chart" size={16} color={colors.primary} />
             <Text style={styles.cardTitle}>Kusina Activity</Text>
           </View>
           <Text style={styles.cardSubtitle}>
@@ -338,10 +341,10 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
                       height: barAnims[idx],
                       backgroundColor:
                         bucket.count === 0
-                          ? Colors.borderWarm
+                          ? colors.border
                           : isSelected || bucket.isCurrent
-                          ? Colors.primary
-                          : Colors.accentGreen,
+                          ? colors.primary
+                          : colors.accentGreen,
                     },
                   ]}
                 />
@@ -375,7 +378,7 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
               onPress={() => setSelectedPeriodKey(null)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
           {selectedPeriod.items.length === 0 ? (
@@ -391,7 +394,7 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
                   activeOpacity={0.75}
                   style={styles.periodItemRow}
                 >
-                  <Ionicons name="checkmark-circle" size={15} color={Colors.accentGreen} />
+                  <Ionicons name="checkmark-circle" size={15} color={colors.accentGreen} />
                   <Text style={styles.periodItemTitle} numberOfLines={1}>
                     {item.recipeTitle}
                   </Text>
@@ -406,7 +409,7 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
       {/* Latest dish footer or CTA */}
       {latestDish ? (
         <View style={styles.latestRow}>
-          <Ionicons name="checkmark-circle" size={15} color={Colors.accentGreen} />
+          <Ionicons name="checkmark-circle" size={15} color={colors.accentGreen} />
           <Text style={styles.latestText} numberOfLines={1}>
             Latest cooked: <Text style={styles.latestBold}>{latestDish.recipeTitle}</Text>
           </Text>
@@ -417,7 +420,7 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
           activeOpacity={0.85}
           style={styles.emptyCtaRow}
         >
-          <Ionicons name="add-circle-outline" size={16} color={Colors.primary} />
+          <Ionicons name="add-circle-outline" size={16} color={colors.primary} />
           <Text style={styles.emptyCtaText}>
             Log your first cooked dish to watch your Kusina graph grow
           </Text>
@@ -427,15 +430,16 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   card: {
     marginHorizontal: 18,
     marginBottom: 18,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 12,
   },
   headerRow: {
@@ -456,19 +460,19 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   cardSubtitle: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   modeToggle: {
     flexDirection: 'row',
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 10,
     padding: 3,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   modeBtn: {
     paddingHorizontal: 10,
@@ -476,20 +480,20 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   modeBtnActive: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   modeBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   modeBtnTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -502,26 +506,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   statBoxActive: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
   },
   statValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   statLabel: {
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     fontWeight: '600',
   },
   statDivider: {
     width: 1,
     height: 26,
-    backgroundColor: Colors.borderWarm,
+    backgroundColor: colors.border,
   },
   deltaPill: {
     marginLeft: 'auto',
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.successSoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
@@ -529,7 +533,7 @@ const styles = StyleSheet.create({
   deltaPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.accentGreenDark,
+    color: colors.success,
   },
   chartArea: {
     flexDirection: 'row',
@@ -549,15 +553,15 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   barColSelected: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
   },
   barCount: {
     fontSize: 11,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   barCountZero: {
-    color: Colors.textMuted,
+    color: colors.textMuted,
     fontWeight: '600',
   },
   barTrack: {
@@ -574,23 +578,23 @@ const styles = StyleSheet.create({
   barLabel: {
     fontSize: 10.5,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   barLabelCurrent: {
-    color: Colors.primary,
+    color: colors.primary,
     fontWeight: '800',
   },
   tapHintText: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     textAlign: 'center',
   },
   periodListBox: {
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 8,
   },
   periodListHeader: {
@@ -601,11 +605,11 @@ const styles = StyleSheet.create({
   periodListTitle: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   periodEmptyText: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   periodItemsWrap: {
     gap: 6,
@@ -614,22 +618,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.borderSoft,
+    borderColor: colors.borderSoft,
   },
   periodItemTitle: {
     flex: 1,
     fontSize: 12.5,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   periodItemDate: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   latestRow: {
     flexDirection: 'row',
@@ -637,16 +641,16 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: Colors.borderSoft,
+    borderTopColor: colors.borderSoft,
   },
   latestText: {
     flex: 1,
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   latestBold: {
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   emptyCtaRow: {
     flexDirection: 'row',
@@ -654,12 +658,12 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: Colors.borderSoft,
+    borderTopColor: colors.borderSoft,
   },
   emptyCtaText: {
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.primary,
+    color: colors.primary,
   },
 });

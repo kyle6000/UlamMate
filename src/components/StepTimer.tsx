@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useAudioPlayer } from 'expo-audio';
-import { Colors } from '../constants/theme';
+import { ThemeColors } from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 
 const tickSoundSource = require('../../assets/sounds/tick.wav');
 const alarmSoundSource = require('../../assets/sounds/alarm.wav');
@@ -27,6 +28,8 @@ export const StepTimer: React.FC<StepTimerProps> = ({
   onTimerComplete,
   onRunningChange,
 }) => {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
   const [isRunning, setIsRunning] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
@@ -151,10 +154,10 @@ export const StepTimer: React.FC<StepTimerProps> = ({
             size={18}
             color={
               isCompleted
-                ? Colors.accentGreenDark
+                ? colors.success
                 : isRunning
-                ? Colors.primaryDark
-                : Colors.tagTime
+                ? colors.primary
+                : colors.tagTime
             }
           />
           <Text
@@ -162,10 +165,10 @@ export const StepTimer: React.FC<StepTimerProps> = ({
               styles.timerBadgeText,
               {
                 color: isCompleted
-                  ? Colors.accentGreenDark
+                  ? colors.success
                   : isRunning
-                  ? Colors.primaryDark
-                  : Colors.tagTime,
+                  ? colors.primary
+                  : colors.tagTime,
               },
             ]}
           >
@@ -192,10 +195,10 @@ export const StepTimer: React.FC<StepTimerProps> = ({
             {
               width: `${progressPercent}%`,
               backgroundColor: isCompleted
-                ? Colors.accentGreenDark
+                ? colors.success
                 : isRunning
-                ? Colors.primary
-                : Colors.tagTime,
+                ? colors.primary
+                : colors.tagTime,
             },
           ]}
         />
@@ -215,7 +218,7 @@ export const StepTimer: React.FC<StepTimerProps> = ({
           <Ionicons
             name={isCompleted ? 'refresh' : isRunning ? 'pause' : 'play'}
             size={16}
-            color={Colors.white}
+            color={colors.white}
           />
           <Text style={styles.mainControlBtnText}>
             {isCompleted ? 'Repeat' : isRunning ? 'Pause' : 'Start Timer'}
@@ -224,7 +227,7 @@ export const StepTimer: React.FC<StepTimerProps> = ({
 
         {(isRunning || secondsLeft < initialSeconds) && (
           <TouchableOpacity onPress={resetTimer} style={styles.resetBtn}>
-            <Ionicons name="refresh-outline" size={16} color={Colors.textSecondary} />
+            <Ionicons name="refresh-outline" size={16} color={colors.textSecondary} />
             <Text style={styles.resetBtnText}>Reset</Text>
           </TouchableOpacity>
         )}
@@ -233,22 +236,23 @@ export const StepTimer: React.FC<StepTimerProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
+  StyleSheet.create({
   container: {
-    backgroundColor: '#F0F4F8',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 14,
     padding: 12,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: '#D9E2EC',
+    borderColor: colors.border,
   },
   containerRunning: {
-    backgroundColor: Colors.primaryLight,
-    borderColor: Colors.primarySoftBorder,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primarySoftBorder,
   },
   containerCompleted: {
-    backgroundColor: Colors.accentGreenLight,
-    borderColor: '#C3E0C9',
+    backgroundColor: colors.successSoft,
+    borderColor: colors.success,
   },
   topRow: {
     flexDirection: 'row',
@@ -271,17 +275,17 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   timeDisplayRunning: {
-    color: Colors.primaryDark,
+    color: colors.primary,
   },
   timeDisplayCompleted: {
-    color: Colors.accentGreenDark,
+    color: colors.success,
   },
   progressBarTrack: {
     height: 4,
-    backgroundColor: 'rgba(0, 0, 0, 0.08)',
+    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: 10,
@@ -299,21 +303,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.tagTime,
+    backgroundColor: colors.tagTime,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
   },
   pauseBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   restartBtn: {
-    backgroundColor: Colors.accentGreenDark,
+    backgroundColor: colors.accentGreenDark,
   },
   mainControlBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
   resetBtn: {
     flexDirection: 'row',
@@ -325,6 +329,6 @@ const styles = StyleSheet.create({
   resetBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
 });

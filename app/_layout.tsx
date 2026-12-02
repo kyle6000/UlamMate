@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import * as Updates from 'expo-updates';
 import { initDatabase, getUserName, saveUserName } from '../src/db';
-import { Colors } from '../src/constants/theme';
+import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import {
   OnboardingFlow,
   OnboardingPreferences,
@@ -27,11 +27,11 @@ import {
 } from '../src/utils/notifications';
 
 const ONBOARDING_PREFS_KEY = 'ulammate_onboarding_prefs_v1';
-const ROOT_BG = '#FFFDF9';
 
 function RootLayoutContent() {
   const router = useRouter();
   const spotlightTargets = useSpotlightTargets();
+  const { colors, isDark, isThemeLoaded } = useTheme();
   const [checkingName, setCheckingName] = useState(true);
   const [userName, setUserName] = useState<string | null>(null);
   const [tourVisible, setTourVisible] = useState(false);
@@ -115,10 +115,11 @@ function RootLayoutContent() {
   }, [router]);
 
   return (
-    <View style={styles.outerContainer}>
-      <View style={styles.appContainer}>
-        {checkingName ? (
-          <View style={styles.loadingScreen} />
+    <View style={[styles.outerContainer, { backgroundColor: colors.webOuterBg }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <View style={[styles.appContainer, { backgroundColor: colors.background }]}>
+        {checkingName || !isThemeLoaded ? (
+          <View style={[styles.loadingScreen, { backgroundColor: colors.background }]} />
         ) : !userName ? (
           <OnboardingFlow
             onComplete={handleOnboardingComplete}
@@ -129,7 +130,7 @@ function RootLayoutContent() {
             <Stack
               screenOptions={{
                 headerShown: false,
-                contentStyle: { backgroundColor: Colors.background },
+                contentStyle: { backgroundColor: colors.background },
                 freezeOnBlur: true,
                 animation: 'slide_from_right',
               }}
@@ -172,12 +173,13 @@ function RootLayoutContent() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <SpotlightProvider>
-        <SideNavProvider>
-          <RootLayoutContent />
-        </SideNavProvider>
-      </SpotlightProvider>
+      <ThemeProvider>
+        <SpotlightProvider>
+          <SideNavProvider>
+            <RootLayoutContent />
+          </SideNavProvider>
+        </SpotlightProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
@@ -185,7 +187,6 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   outerContainer: {
     flex: 1,
-    backgroundColor: '#F0ECE4',
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
@@ -194,7 +195,6 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     maxWidth: 600,
-    backgroundColor: ROOT_BG,
     ...(Platform.OS === 'web'
       ? {
           boxShadow: '0 4px 24px rgba(40, 30, 20, 0.08)',
@@ -203,6 +203,5 @@ const styles = StyleSheet.create({
   },
   loadingScreen: {
     flex: 1,
-    backgroundColor: ROOT_BG,
   },
 });

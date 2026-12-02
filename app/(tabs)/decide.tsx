@@ -26,7 +26,8 @@ import {
 } from '../../src/db';
 import { RecipeCard } from '../../src/components/RecipeCard';
 import { DecideModal } from '../../src/components/DecideModal';
-import { Colors, Shadows } from '../../src/constants/theme';
+import { ThemeColors } from '../../src/constants/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 import { HamburgerMenuButton } from '../../src/context/SideNavContext';
 import { useResponsive } from '../../src/hooks/useResponsive';
 
@@ -41,6 +42,8 @@ export default function DecideScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isSmallPhone, horizontalPadding } = useResponsive();
+  const { colors, shadows } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { bookmarks, toggleBookmark: handleToggleBookmark } = useBookmarks();
@@ -298,12 +301,12 @@ export default function DecideScreen() {
 
       {/* ── Search Bar ── */}
       <View style={[styles.searchBarWrapper, { marginHorizontal: horizontalPadding }]}>
-        <Ionicons name="search-outline" size={18} color={Colors.textMuted} style={styles.searchIcon} />
+        <Ionicons name="search-outline" size={18} color={colors.textMuted} style={styles.searchIcon} />
         <TextInput
           ref={searchInputRef}
           style={[styles.searchInput, isSmallPhone && { fontSize: 13 }]}
           placeholder="Search ulam or ingredients..."
-          placeholderTextColor={Colors.textMuted}
+          placeholderTextColor={colors.textMuted}
           value={searchQuery}
           onChangeText={setSearchQuery}
           returnKeyType="search"
@@ -317,7 +320,7 @@ export default function DecideScreen() {
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.searchClearBtn}
           >
-            <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         )}
       </View>
@@ -333,7 +336,7 @@ export default function DecideScreen() {
           },
         ]}
       >
-        <View style={[styles.heroCard, Shadows.hero]}>
+        <View style={[styles.heroCard, shadows.hero]}>
           <View style={styles.heroTopRow}>
             <Animated.View
               style={[
@@ -341,7 +344,7 @@ export default function DecideScreen() {
                 { transform: [{ scale: pulseAnim }] },
               ]}
             >
-              <Ionicons name="sparkles" size={13} color={Colors.white} />
+              <Ionicons name="sparkles" size={13} color={colors.white} />
               <Text style={styles.pickerPillText}>ZERO-STRESS PICKER</Text>
             </Animated.View>
             <Text style={styles.dishesMatchText}>
@@ -374,7 +377,7 @@ export default function DecideScreen() {
               }}
               style={styles.pickButton}
             >
-              <Ionicons name="reload" size={16} color={Colors.primary} />
+              <Ionicons name="reload" size={16} color={colors.primary} />
               <Text style={styles.pickButtonText}>Pick My Ulam</Text>
             </TouchableOpacity>
           </Animated.View>
@@ -384,7 +387,7 @@ export default function DecideScreen() {
       {/* Quick Filters */}
       <View style={styles.filtersContainer}>
         <View style={[styles.filterSectionHeader, { paddingHorizontal: horizontalPadding }]}>
-          <Ionicons name="options-outline" size={15} color={Colors.textCharcoal} />
+          <Ionicons name="options-outline" size={15} color={colors.textPrimary} />
           <Text style={styles.filterSectionTitle}>Quick Filters</Text>
         </View>
 
@@ -457,7 +460,7 @@ export default function DecideScreen() {
 
       {/* Market price disclaimer */}
       <View style={[styles.priceNoteBanner, { marginHorizontal: horizontalPadding }]}>
-        <Ionicons name="information-circle-outline" size={14} color={Colors.textSecondary} />
+        <Ionicons name="information-circle-outline" size={14} color={colors.textSecondary} />
         <Text style={styles.priceNoteText}>
           Estimated costs are approximate and may vary depending on local market prices.
         </Text>
@@ -479,9 +482,9 @@ export default function DecideScreen() {
               style={{
                 height: 82,
                 borderRadius: 16,
-                backgroundColor: Colors.surfaceSoft,
+                backgroundColor: colors.surfaceSoft,
                 borderWidth: 1,
-                borderColor: Colors.borderWarm,
+                borderColor: colors.border,
               }}
             />
           ))}
@@ -529,7 +532,7 @@ export default function DecideScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor={Colors.primary}
+              tintColor={colors.primary}
             />
           }
         />
@@ -547,10 +550,11 @@ export default function DecideScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   container: {
     flex: 1,
@@ -565,21 +569,21 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   headerSubtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   // Search bar
   searchBarWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     paddingHorizontal: 12,
     paddingVertical: Platform.OS === 'ios' ? 10 : 6,
     marginBottom: 14,
@@ -592,7 +596,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 14,
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     paddingVertical: 0,
     minWidth: 0,
   },
@@ -604,7 +608,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   heroCard: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 20,
     padding: 18,
     gap: 10,
@@ -628,7 +632,7 @@ const styles = StyleSheet.create({
   pickerPillText: {
     fontSize: 10,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
     letterSpacing: 0.6,
   },
   dishesMatchText: {
@@ -639,7 +643,7 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
     marginTop: 2,
     lineHeight: 24,
   },
@@ -653,7 +657,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 14,
     paddingVertical: 12,
     marginTop: 4,
@@ -661,7 +665,7 @@ const styles = StyleSheet.create({
   pickButtonText: {
     fontSize: 14,
     fontWeight: '800',
-    color: Colors.primary,
+    color: colors.primary,
   },
   filtersContainer: {
     gap: 8,
@@ -676,7 +680,7 @@ const styles = StyleSheet.create({
   filterSectionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   filterPillScroll: {
     gap: 6,
@@ -685,29 +689,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: Colors.pillInactiveBg,
+    backgroundColor: colors.pillInactiveBg,
     borderWidth: 1,
-    borderColor: Colors.pillInactiveBorder,
+    borderColor: colors.pillInactiveBorder,
   },
   budgetPillActive: {
-    backgroundColor: Colors.pillBudget,
-    borderColor: Colors.pillBudget,
+    backgroundColor: colors.pillBudget,
+    borderColor: colors.pillBudget,
   },
   timePillActive: {
-    backgroundColor: Colors.pillTime,
-    borderColor: Colors.pillTime,
+    backgroundColor: colors.pillTime,
+    borderColor: colors.pillTime,
   },
   skillPillActive: {
-    backgroundColor: Colors.pillSkill,
-    borderColor: Colors.pillSkill,
+    backgroundColor: colors.pillSkill,
+    borderColor: colors.pillSkill,
   },
   pillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   pillTextActive: {
-    color: Colors.white,
+    color: colors.white,
     fontWeight: '700',
   },
   priceNoteBanner: {
@@ -717,15 +721,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   priceNoteText: {
     flex: 1,
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 15,
   },
   listHeaderRow: {
@@ -735,7 +739,7 @@ const styles = StyleSheet.create({
   listHeaderTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   // Empty state
   emptyState: {
@@ -751,23 +755,23 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   emptyBody: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 19,
   },
   clearBtn: {
     marginTop: 8,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 14,
   },
   clearBtnText: {
-    color: Colors.white,
+    color: colors.white,
     fontSize: 13,
     fontWeight: '700',
   },

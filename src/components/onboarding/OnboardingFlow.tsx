@@ -18,6 +18,7 @@ import Reanimated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UlamMateAnimatedIcon } from '../UlamMateAnimatedIcon';
 import { useResponsive } from '../../hooks/useResponsive';
+import { useTheme } from '../../context/ThemeContext';
 import {
   enableMealNotifications,
   disableMealNotifications,
@@ -55,18 +56,18 @@ export interface OnboardingFlowProps {
 
 const TOTAL_STEPS = 8;
 
-const PALETTE = {
-  bg: '#FFFDF8',
-  surface: '#FFF6EC',
-  surfaceAlt: '#F9EDE0',
-  primary: '#D95D39',
-  primaryDark: '#B54524',
-  herb: '#7CA843',
-  gold: '#D99B38',
-  text: '#2B1E16',
-  textMuted: '#6E5849',
-  border: '#EFE4D6',
-  white: '#FFFFFF',
+type OnboardingPalette = {
+  bg: string;
+  surface: string;
+  surfaceAlt: string;
+  primary: string;
+  primaryDark: string;
+  herb: string;
+  gold: string;
+  text: string;
+  textMuted: string;
+  border: string;
+  white: string;
 };
 
 interface TimeMealContext {
@@ -178,7 +179,8 @@ const MemoVibeCard = React.memo<{
   vibe: { id: string; title: string; sub: string; emoji: string };
   active: boolean;
   onPress: () => void;
-}>(({ vibe, active, onPress }) => (
+  styles: ReturnType<typeof createStyles>;
+}>(({ vibe, active, onPress, styles }) => (
   <TouchableOpacity
     onPress={onPress}
     style={[styles.vibeCard, active && styles.vibeCardActive]}
@@ -197,7 +199,8 @@ const MemoSkillRow = React.memo<{
   opt: { id: SkillLevel; label: string; desc: string; emoji: string };
   active: boolean;
   onPress: () => void;
-}>(({ opt, active, onPress }) => (
+  styles: ReturnType<typeof createStyles>;
+}>(({ opt, active, onPress, styles }) => (
   <TouchableOpacity
     onPress={onPress}
     style={[styles.selectRow, active && styles.selectRowActive]}
@@ -221,7 +224,8 @@ const MemoBudgetCard = React.memo<{
   b: { id: BudgetTier; label: string; range: string };
   active: boolean;
   onPress: () => void;
-}>(({ b, active, onPress }) => (
+  styles: ReturnType<typeof createStyles>;
+}>(({ b, active, onPress, styles }) => (
   <TouchableOpacity
     onPress={onPress}
     style={[styles.budgetCard, active && styles.budgetCardActive]}
@@ -318,6 +322,24 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     isCompactHeight,
     horizontalPadding,
   } = useResponsive();
+  const { colors } = useTheme();
+  const palette = useMemo<OnboardingPalette>(
+    () => ({
+      bg: colors.background,
+      surface: colors.surface,
+      surfaceAlt: colors.surfaceElevated,
+      primary: colors.primary,
+      primaryDark: colors.primaryDark,
+      herb: colors.success,
+      gold: colors.warning,
+      text: colors.textPrimary,
+      textMuted: colors.textSecondary,
+      border: colors.border,
+      white: colors.white,
+    }),
+    [colors]
+  );
+  const styles = useMemo(() => createStyles(palette), [palette]);
 
   const splashMascotSize = Math.round(Math.min(255, windowWidth * 0.64, windowHeight * 0.34));
   const heroMascotSize = Math.round(Math.min(220, windowWidth * 0.56, windowHeight * 0.29));
@@ -559,7 +581,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                 value={nameInput}
                 onChangeText={setNameInput}
                 placeholder="e.g., Chef"
-                placeholderTextColor="#B59F8E"
+                placeholderTextColor={colors.textMuted}
                 style={styles.textInput}
                 maxLength={24}
                 returnKeyType="done"
@@ -661,8 +683,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             </View>
 
             <View style={styles.matchBanner}>
-              <Text style={styles.matchBannerText}>
-                ✨ <Text style={styles.boldText}>{matchedDishesCount} Pinoy ulam recipes</Text>{' '}
+              <Text style={[styles.matchBannerText, isNarrow && { fontSize: 12 }]}>
+                ✨{' '}
+                <Text style={{ fontWeight: '800', color: '#243D0B' }}>
+                  {matchedDishesCount} Pinoy ulam recipes
+                </Text>{' '}
                 unlocked with your selection!
               </Text>
             </View>
@@ -685,6 +710,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   vibe={vibe}
                   active={kusinaVibes.includes(vibe.id)}
                   onPress={() => toggleVibe(vibe.id)}
+                  styles={styles}
                 />
               ))}
             </View>
@@ -708,6 +734,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   opt={opt}
                   active={skillLevel === opt.id}
                   onPress={() => setSkillLevel(opt.id)}
+                  styles={styles}
                 />
               ))}
             </View>
@@ -720,6 +747,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   b={b}
                   active={budgetTier === b.id}
                   onPress={() => setBudgetTier(b.id)}
+                  styles={styles}
                 />
               ))}
             </View>
@@ -772,13 +800,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                     <View
                       style={[
                         styles.notifTimeBadge,
-                        !enabled && { backgroundColor: '#EFEAE3' },
+                        !enabled && { backgroundColor: colors.surfaceElevated },
                       ]}
                     >
                       <Text
                         style={[
                           styles.notifTimeBadgeText,
-                          !enabled && { color: '#6E5849' },
+                          !enabled && { color: colors.textSecondary },
                         ]}
                       >
                         {enabled ? item.time : 'Off'}
@@ -833,8 +861,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           <View style={styles.centerBlock}>
             <ConfettiBurst />
             <UlamMateAnimatedIcon size={heroMascotSize} variant="full" style={styles.mascotSpacing} />
-            <View style={[styles.pillBadge, { backgroundColor: '#EAF4DF', borderColor: '#C5DFAA' }]}>
-              <Text style={[styles.pillBadgeText, { color: '#4E7521' }]}>
+            <View style={[styles.pillBadge, { backgroundColor: colors.successSoft, borderColor: colors.success }]}>
+              <Text style={[styles.pillBadgeText, { color: colors.success }]}>
                 KUSINA PROFILE READY
               </Text>
             </View>
@@ -956,7 +984,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (PALETTE: OnboardingPalette) =>
+  StyleSheet.create({
   splashSafeArea: {
     flex: 1,
     backgroundColor: PALETTE.bg,
@@ -1132,7 +1161,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     fontSize: 17,
     fontWeight: '700',
-    color: PALETTE.text,
+    color: '#2B1E16',
   },
   quickNamesRow: {
     flexDirection: 'row',
@@ -1155,7 +1184,7 @@ const styles = StyleSheet.create({
   miniChipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: PALETTE.text,
+    color: '#2B1E16',
   },
   miniChipTextActive: {
     color: PALETTE.white,
@@ -1259,8 +1288,11 @@ const styles = StyleSheet.create({
   },
   matchBannerText: {
     fontSize: 13,
+    lineHeight: 19,
     color: '#345214',
     fontWeight: '600',
+    textAlign: 'center',
+    flexShrink: 1,
   },
   vibeGrid: {
     flexDirection: 'row',
@@ -1606,6 +1638,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 19,
   },
-});
+  });
 
 export default OnboardingFlow;

@@ -26,7 +26,8 @@ import {
   DEFAULT_PANTRY_STAPLES,
 } from '../../src/db';
 import { RecipeCard } from '../../src/components/RecipeCard';
-import { Colors, Shadows } from '../../src/constants/theme';
+import { ThemeColors } from '../../src/constants/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 import { HamburgerMenuButton } from '../../src/context/SideNavContext';
 
 type CustomCategory = 'Proteins' | 'Vegetables' | 'Aromatics & Staples';
@@ -109,6 +110,7 @@ interface PantryChipProps {
   isCustom?: boolean;
   onPress: () => void;
   onDelete?: () => void;
+  styles: ReturnType<typeof createStyles>;
 }
 
 const PantryChip: React.FC<PantryChipProps> = ({
@@ -117,7 +119,9 @@ const PantryChip: React.FC<PantryChipProps> = ({
   isCustom,
   onPress,
   onDelete,
+  styles,
 }) => {
+  const { colors } = useTheme();
   const [scaleAnim] = useState(() => new Animated.Value(1));
 
   const handlePress = () => {
@@ -148,7 +152,7 @@ const PantryChip: React.FC<PantryChipProps> = ({
           <Ionicons
             name="checkmark"
             size={13}
-            color={Colors.white}
+            color={colors.white}
             style={{ marginRight: 3 }}
           />
         )}
@@ -164,7 +168,7 @@ const PantryChip: React.FC<PantryChipProps> = ({
             <Ionicons
               name="close-circle"
               size={14}
-              color={isSelected ? 'rgba(255,255,255,0.85)' : Colors.textMuted}
+              color={isSelected ? 'rgba(255,255,255,0.85)' : colors.textMuted}
             />
           </TouchableOpacity>
         )}
@@ -176,6 +180,8 @@ const PantryChip: React.FC<PantryChipProps> = ({
 export default function PantryMatchScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, shadows } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [catalog, setCatalog] = useState<PantryCategory[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -425,17 +431,17 @@ export default function PantryMatchScreen() {
         {/* Search Bar & Quick Actions */}
         <View style={styles.searchSection}>
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={16} color={Colors.textMuted} />
+            <Ionicons name="search" size={16} color={colors.textMuted} />
             <TextInput
               style={styles.searchInput}
               placeholder="Search egg, fish, sardines, soy sauce..."
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
             {searchQuery ? (
               <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={16} color={Colors.textMuted} />
+                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -445,7 +451,7 @@ export default function PantryMatchScreen() {
               onPress={() => setAddModalVisible(true)}
               style={styles.addItemBtn}
             >
-              <Ionicons name="add" size={15} color={Colors.white} />
+              <Ionicons name="add" size={15} color={colors.white} />
               <Text style={styles.addItemBtnText}>Add Item</Text>
             </TouchableOpacity>
 
@@ -492,6 +498,7 @@ export default function PantryMatchScreen() {
                         ? () => handleDeleteCustomItem(item.id)
                         : undefined
                     }
+                    styles={styles}
                   />
                 ))}
               </View>
@@ -510,7 +517,7 @@ export default function PantryMatchScreen() {
               {readyToCook.length > 0 && (
                 <View style={styles.groupContainer}>
                   <View style={styles.groupHeaderRow}>
-                    <Ionicons name="checkmark-circle" size={16} color={Colors.accentGreenDark} />
+                    <Ionicons name="checkmark-circle" size={16} color={colors.success} />
                     <Text style={styles.readyGroupTitle}>
                       Ready to Cook ({readyToCook.length})
                     </Text>
@@ -534,7 +541,7 @@ export default function PantryMatchScreen() {
               {almostThere.length > 0 && (
                 <View style={styles.groupContainer}>
                   <View style={styles.groupHeaderRow}>
-                    <Ionicons name="alert-circle-outline" size={16} color={Colors.primary} />
+                    <Ionicons name="alert-circle-outline" size={16} color={colors.primary} />
                     <Text style={styles.almostGroupTitle}>
                       Almost There — Missing 1–2 Items ({almostThere.length})
                     </Text>
@@ -555,7 +562,7 @@ export default function PantryMatchScreen() {
               {moreIdeas.length > 0 && (
                 <View style={styles.groupContainer}>
                   <View style={styles.groupHeaderRow}>
-                    <Ionicons name="restaurant-outline" size={16} color={Colors.textCharcoal} />
+                    <Ionicons name="restaurant-outline" size={16} color={colors.textPrimary} />
                     <Text style={styles.moreGroupTitle}>
                       Other Dishes with Selected Protein ({moreIdeas.length})
                     </Text>
@@ -575,7 +582,7 @@ export default function PantryMatchScreen() {
             </>
           ) : (
             <View style={styles.emptyMatchCard}>
-              <Ionicons name="basket-outline" size={32} color={Colors.textMuted} />
+              <Ionicons name="basket-outline" size={32} color={colors.textMuted} />
               <Text style={styles.emptyMatchText}>
                 Select a protein or vegetable above to see matching ulam recipes!
               </Text>
@@ -595,11 +602,11 @@ export default function PantryMatchScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
         >
-          <View style={[styles.modalCard, Shadows.popover]}>
+          <View style={[styles.modalCard, shadows.popover]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Add Kitchen Item</Text>
               <TouchableOpacity onPress={() => setAddModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textMuted} />
+                <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
             <Text style={styles.modalSubtitle}>
@@ -609,7 +616,7 @@ export default function PantryMatchScreen() {
             <TextInput
               style={styles.modalInput}
               placeholder="e.g., Tilapia, Malunggay, Gata, Oyster Sauce..."
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               value={newItemName}
               onChangeText={setNewItemName}
               autoFocus
@@ -650,7 +657,7 @@ export default function PantryMatchScreen() {
                 !newItemName.trim() && { opacity: 0.45 },
               ]}
             >
-              <Ionicons name="add-circle-outline" size={18} color={Colors.white} />
+              <Ionicons name="add-circle-outline" size={18} color={colors.white} />
               <Text style={styles.saveItemBtnText}>Add to Pantry</Text>
             </TouchableOpacity>
           </View>
@@ -660,10 +667,11 @@ export default function PantryMatchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   container: {
     flex: 1,
@@ -679,11 +687,11 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 21,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   headerSubtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 18,
     marginTop: 2,
   },
@@ -695,18 +703,18 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   quickButtonsRow: {
     flexDirection: 'row',
@@ -718,7 +726,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 20,
@@ -726,33 +734,33 @@ const styles = StyleSheet.create({
   addItemBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
   selectStaplesBtn: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.successSoft,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#C3E0C9',
+    borderColor: colors.success,
   },
   selectStaplesText: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.accentGreenDark,
+    color: colors.success,
   },
   clearBtn: {
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   clearBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   chipsSection: {
     paddingHorizontal: 18,
@@ -770,13 +778,13 @@ const styles = StyleSheet.create({
   categoryTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     letterSpacing: 0.6,
   },
   categoryAddLink: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.primary,
+    color: colors.primary,
   },
   chipsRow: {
     flexDirection: 'row',
@@ -789,21 +797,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 18,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#E6DFD5',
+    borderColor: colors.border,
   },
   chipSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
+    backgroundColor: colors.primary,
+    borderColor: colors.primaryDark,
   },
   chipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   chipTextSelected: {
-    color: Colors.white,
+    color: colors.white,
     fontWeight: '700',
   },
   matchingSection: {
@@ -812,7 +820,7 @@ const styles = StyleSheet.create({
   matchingTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     paddingHorizontal: 20,
     marginBottom: 10,
   },
@@ -829,45 +837,45 @@ const styles = StyleSheet.create({
   readyGroupTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: Colors.accentGreenDark,
+    color: colors.success,
   },
   readyGroupSub: {
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     paddingHorizontal: 20,
     marginBottom: 8,
   },
   almostGroupTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: Colors.primary,
+    color: colors.primary,
   },
   moreGroupTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   emptyMatchCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     marginHorizontal: 18,
     padding: 24,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     borderStyle: 'dashed',
     gap: 8,
   },
   emptyMatchText: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(25, 20, 15, 0.55)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -875,11 +883,11 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 22,
     padding: 20,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 12,
   },
   modalHeader: {
@@ -890,27 +898,27 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   modalSubtitle: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 17,
   },
   modalInput: {
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   modalCatLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   catPillsRow: {
     flexDirection: 'row',
@@ -921,21 +929,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   catPillActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
+    backgroundColor: colors.primary,
+    borderColor: colors.primaryDark,
   },
   catPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   catPillTextActive: {
-    color: Colors.white,
+    color: colors.white,
     fontWeight: '700',
   },
   saveItemBtn: {
@@ -943,7 +951,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 12,
     paddingVertical: 12,
     marginTop: 4,
@@ -951,6 +959,6 @@ const styles = StyleSheet.create({
   saveItemBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
   },
 });

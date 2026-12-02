@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   StatusBar,
@@ -21,6 +21,8 @@ import Animated, {
 import Svg, { Defs, Mask, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useResponsive } from '../../hooks/useResponsive';
+import { ThemeColors } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
 
 export type SpotlightTargetKey =
   | 'kusina'
@@ -112,6 +114,8 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
 }) => {
   const { width: windowWidth, height: windowHeight, isSmallPhone } = useResponsive();
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const rootRef = useRef<View>(null);
 
   const [stepIndex, setStepIndex] = useState<number>(0);
@@ -435,7 +439,8 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   root: {
     zIndex: 9999,
     elevation: 9999,
@@ -445,7 +450,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderRadius: CUTOUT_RADIUS,
     borderWidth: 2.5,
-    borderColor: '#F2A65A',
+    borderColor: colors.primary,
     backgroundColor: 'transparent',
   },
   tooltipWrapper: {
@@ -454,11 +459,11 @@ const styles = StyleSheet.create({
   },
   tooltipCard: {
     width: '100%',
-    backgroundColor: '#FFFDF8',
+    backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#EFE4D6',
+    borderColor: colors.border,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.25,
@@ -472,7 +477,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   badgePill: {
-    backgroundColor: '#FCEEE6',
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
@@ -480,13 +485,13 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#D95D39',
+    color: colors.primary,
     letterSpacing: 0.6,
   },
   skipLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#6E5849',
+    color: colors.textSecondary,
   },
   titleRow: {
     flexDirection: 'row',
@@ -500,13 +505,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 19,
     fontWeight: '800',
-    color: '#2B1E16',
+    color: colors.textPrimary,
     flex: 1,
   },
   description: {
     fontSize: 14,
     lineHeight: 20,
-    color: '#5C483B',
+    color: colors.textSecondary,
     marginBottom: 16,
   },
   footerRow: {
@@ -523,11 +528,11 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#E5D8C8',
+    backgroundColor: colors.border,
   },
   dotActive: {
     width: 18,
-    backgroundColor: '#D95D39',
+    backgroundColor: colors.primary,
   },
   btnGroup: {
     flexDirection: 'row',
@@ -538,33 +543,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: '#F3EAE0',
+    backgroundColor: colors.surfaceElevated,
   },
   backBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#5C483B',
+    color: colors.textSecondary,
   },
   nextBtn: {
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: '#D95D39',
+    backgroundColor: colors.primary,
   },
   nextBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: colors.white,
   },
   pointerDown: {
     position: 'absolute',
     bottom: -7,
     width: 14,
     height: 14,
-    backgroundColor: '#FFFDF8',
+    backgroundColor: colors.surface,
     borderRightWidth: 1,
     borderBottomWidth: 1,
-    borderColor: '#EFE4D6',
+    borderColor: colors.border,
     transform: [{ rotate: '45deg' }],
   },
 });

@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,7 +13,8 @@ import {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../constants/theme';
+import * as Haptics from 'expo-haptics';
+import { useTheme, ThemeMode } from './ThemeContext';
 
 interface SideNavContextValue {
   openDrawer: () => void;
@@ -31,22 +33,30 @@ export function useSideNav(): SideNavContextValue {
 
 export const HamburgerMenuButton: React.FC<{ style?: object }> = ({ style }) => {
   const { openDrawer } = useSideNav();
+  const { colors } = useTheme();
   return (
     <TouchableOpacity
       activeOpacity={0.75}
       onPress={openDrawer}
-      style={[styles.hamburgerBtn, style]}
+      style={[styles.hamburgerBtn, { backgroundColor: colors.surfaceSoft }, style]}
       hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       accessibilityLabel="Open menu"
     >
-      <Ionicons name="menu-outline" size={24} color={Colors.textCharcoal} />
+      <Ionicons name="menu-outline" size={24} color={colors.textPrimary} />
     </TouchableOpacity>
   );
 };
 
+const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { mode: 'system', label: 'System', icon: 'phone-portrait-outline' },
+  { mode: 'light', label: 'Light', icon: 'sunny-outline' },
+  { mode: 'dark', label: 'Dark', icon: 'moon-outline' },
+];
+
 export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, themeMode, setThemeMode } = useTheme();
   const [drawerVisible, setDrawerVisible] = useState(false);
   const drawerSlide = useRef(new Animated.Value(280)).current;
   const drawerBackdrop = useRef(new Animated.Value(0)).current;
@@ -92,6 +102,13 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [drawerBackdrop, drawerSlide]
   );
 
+  const handleSelectTheme = (mode: ThemeMode) => {
+    if (Platform.OS !== 'web') {
+      Haptics.selectionAsync().catch(() => {});
+    }
+    setThemeMode(mode);
+  };
+
   return (
     <SideNavContext.Provider value={{ openDrawer, closeDrawer }}>
       {children}
@@ -103,7 +120,12 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
         onRequestClose={() => closeDrawer()}
       >
         <View style={styles.drawerOverlay}>
-          <Animated.View style={[styles.drawerBackdrop, { opacity: drawerBackdrop }]}>
+          <Animated.View
+            style={[
+              styles.drawerBackdrop,
+              { backgroundColor: colors.overlay, opacity: drawerBackdrop },
+            ]}
+          >
             <Pressable style={StyleSheet.absoluteFill} onPress={() => closeDrawer()} />
           </Animated.View>
 
@@ -111,60 +133,143 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
             style={[
               styles.drawerPanel,
               {
+                backgroundColor: colors.background,
+                borderLeftColor: colors.border,
                 paddingTop: insets.top + 18,
                 paddingBottom: insets.bottom + 24,
                 transform: [{ translateX: drawerSlide }],
               },
             ]}
           >
-            <View style={styles.drawerHeader}>
+            <View style={[styles.drawerHeader, { borderBottomColor: colors.border }]}>
               <View>
-                <Text style={styles.drawerBrand}>UlamMate</Text>
-                <Text style={styles.drawerTagline}>Kusina Menu</Text>
+                <Text style={[styles.drawerBrand, { color: colors.primary }]}>UlamMate</Text>
+                <Text style={[styles.drawerTagline, { color: colors.textSecondary }]}>
+                  Kusina Menu
+                </Text>
               </View>
               <TouchableOpacity
                 onPress={() => closeDrawer()}
-                style={styles.drawerCloseBtn}
+                style={[styles.drawerCloseBtn, { backgroundColor: colors.surfaceSoft }]}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="close" size={22} color={Colors.textCharcoal} />
+                <Ionicons name="close" size={22} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>
 
             <View style={styles.drawerLinks}>
               <TouchableOpacity
                 activeOpacity={0.8}
-                style={styles.drawerItem}
+                style={[
+                  styles.drawerItem,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
                 onPress={() => closeDrawer(() => router.push('/(tabs)/basics'))}
               >
-                <View style={[styles.drawerItemIcon, { backgroundColor: '#FEF3C7' }]}>
-                  <Ionicons name="book-outline" size={20} color="#D97706" />
+                <View style={[styles.drawerItemIcon, { backgroundColor: colors.warningSoft }]}>
+                  <Ionicons name="book-outline" size={20} color={colors.warning} />
                 </View>
                 <View style={styles.drawerItemTextCol}>
-                  <Text style={styles.drawerItemTitle}>Kitchen Skills</Text>
-                  <Text style={styles.drawerItemSub}>Rice, gisa & heat control</Text>
+                  <Text style={[styles.drawerItemTitle, { color: colors.textPrimary }]}>
+                    Kitchen Skills
+                  </Text>
+                  <Text style={[styles.drawerItemSub, { color: colors.textSecondary }]}>
+                    Rice, gisa & heat control
+                  </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </TouchableOpacity>
 
               <TouchableOpacity
                 activeOpacity={0.8}
-                style={styles.drawerItem}
+                style={[
+                  styles.drawerItem,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
                 onPress={() => closeDrawer(() => router.push('/about'))}
               >
-                <View style={[styles.drawerItemIcon, { backgroundColor: Colors.primaryLight }]}>
-                  <Ionicons name="information-circle-outline" size={20} color={Colors.primary} />
+                <View style={[styles.drawerItemIcon, { backgroundColor: colors.primarySoft }]}>
+                  <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
                 </View>
                 <View style={styles.drawerItemTextCol}>
-                  <Text style={styles.drawerItemTitle}>About UlamMate</Text>
-                  <Text style={styles.drawerItemSub}>Reminders & app info</Text>
+                  <Text style={[styles.drawerItemTitle, { color: colors.textPrimary }]}>
+                    About UlamMate
+                  </Text>
+                  <Text style={[styles.drawerItemSub, { color: colors.textSecondary }]}>
+                    Reminders & app info
+                  </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </TouchableOpacity>
+
+              {/* Appearance Selector */}
+              <View
+                style={[
+                  styles.appearanceCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.appearanceHeader}>
+                  <View style={[styles.drawerItemIcon, { backgroundColor: colors.primarySoft }]}>
+                    <Ionicons name="color-palette-outline" size={20} color={colors.primary} />
+                  </View>
+                  <View style={styles.drawerItemTextCol}>
+                    <Text style={[styles.drawerItemTitle, { color: colors.textPrimary }]}>
+                      Appearance
+                    </Text>
+                    <Text style={[styles.drawerItemSub, { color: colors.textSecondary }]}>
+                      Kusina light & dark theme
+                    </Text>
+                  </View>
+                </View>
+
+                <View
+                  style={[
+                    styles.segmentedTrack,
+                    { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                  ]}
+                >
+                  {THEME_OPTIONS.map((opt) => {
+                    const active = themeMode === opt.mode;
+                    return (
+                      <TouchableOpacity
+                        key={opt.mode}
+                        activeOpacity={0.8}
+                        onPress={() => handleSelectTheme(opt.mode)}
+                        style={[
+                          styles.segmentedOption,
+                          active && {
+                            backgroundColor: colors.primary,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Theme ${opt.label}`}
+                      >
+                        <Ionicons
+                          name={opt.icon}
+                          size={14}
+                          color={active ? colors.white : colors.textSecondary}
+                        />
+                        <Text
+                          style={[
+                            styles.segmentedText,
+                            { color: active ? colors.white : colors.textSecondary },
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
             </View>
 
-            <View style={styles.drawerFooter}>
-              <Text style={styles.drawerVersion}>UlamMate v1.1.0</Text>
+            <View style={[styles.drawerFooter, { borderTopColor: colors.border }]}>
+              <Text style={[styles.drawerVersion, { color: colors.textMuted }]}>
+                UlamMate v1.1.0
+              </Text>
             </View>
           </Animated.View>
         </View>
@@ -178,7 +283,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.surfaceSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -189,16 +293,13 @@ const styles = StyleSheet.create({
   },
   drawerBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(26, 31, 29, 0.45)',
   },
   drawerPanel: {
     width: '78%',
     maxWidth: 300,
     height: '100%',
-    backgroundColor: Colors.background,
     paddingHorizontal: 18,
     borderLeftWidth: 1,
-    borderLeftColor: Colors.borderWarm,
     shadowColor: '#000',
     shadowOffset: { width: -4, height: 0 },
     shadowOpacity: 0.14,
@@ -211,23 +312,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderWarm,
   },
   drawerBrand: {
     fontSize: 20,
     fontWeight: '800',
-    color: Colors.primary,
   },
   drawerTagline: {
     fontSize: 12,
-    color: Colors.textSecondary,
     marginTop: 2,
   },
   drawerCloseBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.surfaceSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -239,11 +336,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: Colors.surface,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
   },
   drawerItemIcon: {
     width: 40,
@@ -259,22 +354,49 @@ const styles = StyleSheet.create({
   drawerItemTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.textCharcoal,
   },
   drawerItemSub: {
     fontSize: 12,
-    color: Colors.textSecondary,
+  },
+  appearanceCard: {
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    gap: 12,
+  },
+  appearanceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  segmentedTrack: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    padding: 3,
+    borderWidth: 1,
+    gap: 4,
+  },
+  segmentedOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    borderRadius: 9,
+  },
+  segmentedText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   drawerFooter: {
     marginTop: 'auto',
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: Colors.borderWarm,
     alignItems: 'center',
   },
   drawerVersion: {
     fontSize: 12,
-    color: Colors.textMuted,
     fontWeight: '600',
   },
 });

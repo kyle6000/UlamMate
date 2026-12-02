@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,8 @@ import {
   clearCookingHistory,
   useBookmarks,
 } from '../../src/db';
-import { Colors, Shadows } from '../../src/constants/theme';
+import { ThemeColors } from '../../src/constants/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 import { HamburgerMenuButton } from '../../src/context/SideNavContext';
 
 interface SavedCardItemProps {
@@ -29,6 +30,7 @@ interface SavedCardItemProps {
   index: number;
   onPress: () => void;
   onToggleBookmark: () => void;
+  styles: ReturnType<typeof createStyles>;
 }
 
 const SavedCardItem: React.FC<SavedCardItemProps> = React.memo(({
@@ -36,7 +38,9 @@ const SavedCardItem: React.FC<SavedCardItemProps> = React.memo(({
   index,
   onPress,
   onToggleBookmark,
+  styles,
 }) => {
+  const { colors, shadows } = useTheme();
   const [fadeAnim] = useState(() => new Animated.Value(0));
   const [slideAnim] = useState(() => new Animated.Value(12));
   const [scaleAnim] = useState(() => new Animated.Value(1));
@@ -89,14 +93,14 @@ const SavedCardItem: React.FC<SavedCardItemProps> = React.memo(({
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        style={[styles.savedCard, Shadows.card]}
+        style={[styles.savedCard, shadows.card]}
       >
         {/* Left Icon Box */}
         <View style={styles.iconBox}>
           <Ionicons
             name={(recipe.iconName as any) || 'restaurant-outline'}
             size={22}
-            color={Colors.primary}
+            color={colors.primary}
           />
         </View>
 
@@ -116,7 +120,7 @@ const SavedCardItem: React.FC<SavedCardItemProps> = React.memo(({
           onPress={onToggleBookmark}
           style={styles.bookmarkBtn}
         >
-          <Ionicons name="bookmark" size={20} color={Colors.primary} />
+          <Ionicons name="bookmark" size={20} color={colors.primary} />
         </TouchableOpacity>
       </TouchableOpacity>
     </Animated.View>
@@ -128,6 +132,8 @@ SavedCardItem.displayName = 'SavedCardItem';
 export default function SavedScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, shadows } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const { bookmarks: bookmarkedIds, toggleBookmark: toggleBm } = useBookmarks();
   const [history, setHistory] = useState<CookingLogEntry[]>([]);
@@ -195,10 +201,11 @@ export default function SavedScreen() {
           index={index}
           onPress={() => router.push(`/recipe/${item.id}`)}
           onToggleBookmark={() => handleToggleBookmark(item.id)}
+          styles={styles}
         />
       </View>
     ),
-    [router]
+    [router, styles]
   );
 
   return (
@@ -229,7 +236,7 @@ export default function SavedScreen() {
           <View style={styles.listSection}>
             <View style={styles.emptyCard}>
               <View style={styles.emptyIconCircle}>
-                <Ionicons name="bookmark-outline" size={32} color={Colors.primary} />
+                <Ionicons name="bookmark-outline" size={32} color={colors.primary} />
               </View>
               <Text style={styles.emptyTitle}>No Favorite Ulam Yet</Text>
               <Text style={styles.emptySubtitle}>
@@ -255,13 +262,13 @@ export default function SavedScreen() {
                   onPress={() => setConfirmClearVisible(true)}
                   style={styles.clearHistoryBtn}
                 >
-                  <Ionicons name="trash-outline" size={14} color="#DC2626" />
+                  <Ionicons name="trash-outline" size={14} color={colors.danger} />
                   <Text style={styles.clearHistoryBtnText}>Clear</Text>
                 </TouchableOpacity>
               </View>
               {history.map((log) => (
                 <View key={log.id} style={styles.historyItem}>
-                  <Ionicons name="checkmark-circle" size={16} color={Colors.accentGreenDark} />
+                  <Ionicons name="checkmark-circle" size={16} color={colors.success} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.historyItemTitle}>{log.recipeTitle}</Text>
                     <Text style={styles.historyItemDate}>
@@ -294,9 +301,9 @@ export default function SavedScreen() {
         onRequestClose={() => setConfirmClearVisible(false)}
       >
         <View style={styles.confirmOverlay}>
-          <View style={[styles.confirmCard, Shadows.popover]}>
+          <View style={[styles.confirmCard, shadows.popover]}>
             <View style={styles.confirmIconCircle}>
-              <Ionicons name="trash-outline" size={26} color="#DC2626" />
+              <Ionicons name="trash-outline" size={26} color={colors.danger} />
             </View>
             <Text style={styles.confirmTitle}>Clear Cooking History?</Text>
             <Text style={styles.confirmBody}>
@@ -323,10 +330,11 @@ export default function SavedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   container: {
     flex: 1,
@@ -342,11 +350,11 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   headerSubtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   listSection: {
@@ -356,18 +364,18 @@ const styles = StyleSheet.create({
   savedCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 12,
   },
   iconBox: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -378,22 +386,22 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   metaLine: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   bookmarkBtn: {
     padding: 4,
   },
   emptyCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 18,
     padding: 28,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 8,
     marginTop: 10,
   },
@@ -401,7 +409,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 20,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -409,17 +417,17 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   emptySubtitle: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 17,
   },
   exploreBtn: {
     marginTop: 10,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 12,
@@ -427,7 +435,7 @@ const styles = StyleSheet.create({
   exploreBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
   historySection: {
     marginTop: 24,
@@ -443,7 +451,7 @@ const styles = StyleSheet.create({
   historyHeading: {
     fontSize: 14,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   clearHistoryBtn: {
     flexDirection: 'row',
@@ -452,18 +460,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: colors.mistakeBg,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: colors.mistakeBorder,
   },
   clearHistoryBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DC2626',
+    color: colors.danger,
   },
   confirmOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(25, 20, 15, 0.55)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -471,19 +479,19 @@ const styles = StyleSheet.create({
   confirmCard: {
     width: '100%',
     maxWidth: 340,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 22,
     padding: 22,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 10,
   },
   confirmIconCircle: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: colors.mistakeBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
@@ -491,12 +499,12 @@ const styles = StyleSheet.create({
   confirmTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     textAlign: 'center',
   },
   confirmBody: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -510,50 +518,50 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     alignItems: 'center',
   },
   confirmCancelText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   confirmDeleteBtn: {
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: '#DC2626',
+    backgroundColor: colors.danger,
     alignItems: 'center',
   },
   confirmDeleteText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
   historyItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     gap: 10,
   },
   historyItemTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   historyItemDate: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 1,
   },
   cookAgainPill: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
@@ -561,6 +569,6 @@ const styles = StyleSheet.create({
   cookAgainText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.primary,
+    color: colors.primary,
   },
 });

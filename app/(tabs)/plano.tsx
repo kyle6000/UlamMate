@@ -36,7 +36,8 @@ import {
   setPalengkeItemChecked,
   clearMealPlans,
 } from '../../src/db';
-import { Colors, Shadows } from '../../src/constants/theme';
+import { ThemeColors } from '../../src/constants/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 import { HamburgerMenuButton } from '../../src/context/SideNavContext';
 import { getRecipeImage } from '../../src/constants/recipeImages';
 import {
@@ -62,15 +63,17 @@ const PALENGKE_CATEGORIES: {
 interface PickerRowProps {
   recipe: Recipe;
   onSelect: (recipe: Recipe) => void;
+  styles: ReturnType<typeof createStyles>;
 }
 
-const PickerRecipeRow = React.memo<PickerRowProps>(({ recipe, onSelect }) => {
+const PickerRecipeRow = React.memo<PickerRowProps>(({ recipe, onSelect, styles }) => {
+  const { colors, shadows } = useTheme();
   const imgSource = getRecipeImage(recipe.id, recipe.imageUri);
   return (
     <TouchableOpacity
       activeOpacity={0.85}
       onPress={() => onSelect(recipe)}
-      style={[styles.pickerRow, Shadows.subtle]}
+      style={[styles.pickerRow, shadows.subtle]}
     >
       <View style={styles.pickerThumbBox}>
         {imgSource ? (
@@ -85,7 +88,7 @@ const PickerRecipeRow = React.memo<PickerRowProps>(({ recipe, onSelect }) => {
           <Ionicons
             name={(recipe.iconName as any) || 'restaurant-outline'}
             size={20}
-            color={Colors.primary}
+            color={colors.primary}
           />
         )}
       </View>
@@ -97,7 +100,7 @@ const PickerRecipeRow = React.memo<PickerRowProps>(({ recipe, onSelect }) => {
           ~₱{recipe.estimatedCostPhp} · {recipe.totalTimeMins} mins · {recipe.skillLevel}
         </Text>
       </View>
-      <Ionicons name="add-circle-outline" size={22} color={Colors.primary} />
+      <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
     </TouchableOpacity>
   );
 });
@@ -107,6 +110,8 @@ PickerRecipeRow.displayName = 'PickerRecipeRow';
 export default function PlanoScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, shadows } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [segment, setSegment] = useState<PlanoSegment>('weekly');
   const [selectedDay, setSelectedDay] = useState<number>(0);
@@ -267,9 +272,9 @@ export default function PlanoScreen() {
 
   const renderPickerItem = useCallback(
     ({ item }: { item: Recipe }) => (
-      <PickerRecipeRow recipe={item} onSelect={handleSelectRecipeForSlot} />
+      <PickerRecipeRow recipe={item} onSelect={handleSelectRecipeForSlot} styles={styles} />
     ),
-    [pickerSlot, selectedDay]
+    [pickerSlot, selectedDay, styles]
   );
 
   const totalMissingCount = useMemo(
@@ -314,7 +319,7 @@ export default function PlanoScreen() {
             <Ionicons
               name="calendar-outline"
               size={15}
-              color={segment === 'weekly' ? Colors.white : Colors.textSecondary}
+              color={segment === 'weekly' ? colors.white : colors.textSecondary}
             />
             <Text
               style={[
@@ -337,7 +342,7 @@ export default function PlanoScreen() {
             <Ionicons
               name="cart-outline"
               size={15}
-              color={segment === 'palengke' ? Colors.white : Colors.textSecondary}
+              color={segment === 'palengke' ? colors.white : colors.textSecondary}
             />
             <Text
               style={[
@@ -365,9 +370,9 @@ export default function PlanoScreen() {
             <TouchableOpacity
               activeOpacity={0.88}
               onPress={handleAutoFillWeek}
-              style={[styles.autoFillBtn, Shadows.hero]}
+              style={[styles.autoFillBtn, shadows.hero]}
             >
-              <Ionicons name="sparkles" size={16} color={Colors.white} />
+              <Ionicons name="sparkles" size={16} color={colors.white} />
               <Text style={styles.autoFillText}>Auto-Fill My Week</Text>
             </TouchableOpacity>
 
@@ -378,7 +383,7 @@ export default function PlanoScreen() {
                 style={styles.clearWeekBtn}
                 accessibilityLabel="Clear week"
               >
-                <Ionicons name="trash-outline" size={18} color={Colors.danger} />
+                <Ionicons name="trash-outline" size={18} color={colors.danger} />
               </TouchableOpacity>
             )}
           </View>
@@ -417,7 +422,7 @@ export default function PlanoScreen() {
                     <Text
                       style={[
                         styles.dayCountText,
-                        active && { color: Colors.primary },
+                        active && { color: colors.primary },
                       ]}
                     >
                       {count}/3
@@ -440,10 +445,10 @@ export default function PlanoScreen() {
                 : null;
 
               return (
-                <View key={slot} style={[styles.slotCard, Shadows.card]}>
+                <View key={slot} style={[styles.slotCard, shadows.card]}>
                   <View style={styles.slotHeader}>
                     <View style={styles.slotLabelRow}>
-                      <Ionicons name={icon} size={16} color={Colors.primary} />
+                      <Ionicons name={icon} size={16} color={colors.primary} />
                       <Text style={styles.slotTitle}>{label}</Text>
                       <Text style={styles.slotSubtitle}>· {subtitle}</Text>
                     </View>
@@ -455,7 +460,7 @@ export default function PlanoScreen() {
                         <Ionicons
                           name="close-circle-outline"
                           size={20}
-                          color={Colors.textMuted}
+                          color={colors.textMuted}
                         />
                       </TouchableOpacity>
                     )}
@@ -481,7 +486,7 @@ export default function PlanoScreen() {
                             <Ionicons
                               name={(assigned.iconName as any) || 'restaurant-outline'}
                               size={22}
-                              color={Colors.primary}
+                              color={colors.primary}
                             />
                           )}
                         </View>
@@ -504,7 +509,7 @@ export default function PlanoScreen() {
                         <Ionicons
                           name="swap-horizontal"
                           size={15}
-                          color={Colors.primary}
+                          color={colors.primary}
                         />
                         <Text style={styles.swapBtnText}>Swap</Text>
                       </TouchableOpacity>
@@ -518,7 +523,7 @@ export default function PlanoScreen() {
                       <Ionicons
                         name="add-circle-outline"
                         size={18}
-                        color={Colors.primary}
+                        color={colors.primary}
                       />
                       <Text style={styles.emptySlotText}>
                         Pick an Ulam for {DAYS_OF_WEEK[selectedDay]}
@@ -540,7 +545,7 @@ export default function PlanoScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Market Budget Summary */}
-          <View style={[styles.palengkeBanner, Shadows.card]}>
+          <View style={[styles.palengkeBanner, shadows.card]}>
             <View style={styles.palengkeBannerTop}>
               <View style={styles.palengkeBudgetCol}>
                 <Text style={styles.palengkeBannerLabel}>REMAINING TO BUY</Text>
@@ -558,7 +563,7 @@ export default function PlanoScreen() {
                 </Text>
               </View>
               <View style={styles.palengkeIconCircle}>
-                <Ionicons name="basket" size={22} color={Colors.accentGreenDark} />
+                <Ionicons name="basket" size={22} color={colors.accentGreenDark} />
               </View>
             </View>
             <Text style={styles.palengkeBannerSub}>
@@ -571,7 +576,7 @@ export default function PlanoScreen() {
             <Ionicons
               name="information-circle-outline"
               size={15}
-              color={Colors.textSecondary}
+              color={colors.textSecondary}
             />
             <Text style={styles.estimateCaptionText}>
               Estimated palengke prices based on quantity needed — actual market
@@ -612,7 +617,7 @@ export default function PlanoScreen() {
                         {subtotal}
                       </Text>
                     </View>
-                    <View style={[styles.catCard, Shadows.card]}>
+                    <View style={[styles.catCard, shadows.card]}>
                       {items.map((item, idx) => (
                         <TouchableOpacity
                           key={item.itemKey}
@@ -632,8 +637,8 @@ export default function PlanoScreen() {
                             size={22}
                             color={
                               item.isChecked
-                                ? Colors.accentGreenDark
-                                : Colors.textMuted
+                                ? colors.accentGreenDark
+                                : colors.textMuted
                             }
                           />
                           <View
@@ -693,7 +698,7 @@ export default function PlanoScreen() {
                       <Ionicons
                         name="checkmark-circle"
                         size={15}
-                        color={Colors.accentGreenDark}
+                        color={colors.accentGreenDark}
                       />
                       <Text style={styles.inPantryBadgeText}>
                         In Pantry ({palengkeData.inPantryItems.length})
@@ -702,12 +707,12 @@ export default function PlanoScreen() {
                     <Ionicons
                       name={showInPantry ? 'chevron-up' : 'chevron-down'}
                       size={18}
-                      color={Colors.textSecondary}
+                      color={colors.textSecondary}
                     />
                   </TouchableOpacity>
 
                   {showInPantry && (
-                    <View style={[styles.catCard, Shadows.subtle]}>
+                    <View style={[styles.catCard, shadows.subtle]}>
                       {palengkeData.inPantryItems.map((item, idx) => (
                         <View
                           key={item.itemKey}
@@ -720,7 +725,7 @@ export default function PlanoScreen() {
                           <Ionicons
                             name="checkmark-done-circle"
                             size={20}
-                            color={Colors.accentGreen}
+                            color={colors.accentGreen}
                           />
                           <View style={styles.qtyPill}>
                             <Text style={styles.qtyPillText}>{item.amount}</Text>
@@ -767,7 +772,7 @@ export default function PlanoScreen() {
                 }}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="close" size={24} color={Colors.textCharcoal} />
+                <Ionicons name="close" size={24} color={colors.textCharcoal} />
               </TouchableOpacity>
             </View>
 
@@ -775,12 +780,12 @@ export default function PlanoScreen() {
               <Ionicons
                 name="search-outline"
                 size={18}
-                color={Colors.textMuted}
+                color={colors.textMuted}
               />
               <TextInput
                 style={styles.modalSearchInput}
                 placeholder="Search recipes..."
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={colors.textMuted}
                 value={pickerSearch}
                 onChangeText={setPickerSearch}
                 autoCapitalize="none"
@@ -807,18 +812,19 @@ export default function PlanoScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   header: {
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderWarm,
-    backgroundColor: Colors.background,
+    borderBottomColor: colors.borderWarm,
+    backgroundColor: colors.background,
   },
   headerRow: {
     flexDirection: 'row',
@@ -828,17 +834,17 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   headerSubtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   totalBadge: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -847,17 +853,17 @@ const styles = StyleSheet.create({
   totalBadgeLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: Colors.primaryDark,
+    color: colors.primaryDark,
     letterSpacing: 0.5,
   },
   totalBadgeValue: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.primary,
+    color: colors.primary,
   },
   segmentWrap: {
     flexDirection: 'row',
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
     borderRadius: 12,
     padding: 4,
     marginTop: 12,
@@ -873,15 +879,15 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   segmentBtnActive: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   segmentText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   segmentTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   container: {
     flex: 1,
@@ -902,22 +908,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     paddingVertical: 13,
     borderRadius: 14,
   },
   autoFillText: {
     fontSize: 14,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
   },
   clearWeekBtn: {
     width: 46,
     height: 46,
     borderRadius: 14,
-    backgroundColor: Colors.mistakeBg,
+    backgroundColor: colors.mistakeBg,
     borderWidth: 1,
-    borderColor: Colors.mistakeBorder,
+    borderColor: colors.mistakeBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -931,51 +937,51 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 10,
     borderRadius: 14,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     alignItems: 'center',
     gap: 4,
   },
   dayPillActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   dayPillText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   dayPillTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   dayDot: {
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 8,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
   },
   dayDotActive: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   dayDotFilled: {
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.accentGreenLight,
   },
   dayCountText: {
     fontSize: 10,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   slotsSection: {
     paddingHorizontal: 18,
     gap: 12,
   },
   slotCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     gap: 10,
   },
   slotHeader: {
@@ -991,11 +997,11 @@ const styles = StyleSheet.create({
   slotTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   slotSubtitle: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   assignedRow: {
     flexDirection: 'row',
@@ -1012,7 +1018,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -1024,18 +1030,18 @@ const styles = StyleSheet.create({
   assignedTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   assignedMeta: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   swapBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 10,
@@ -1043,7 +1049,7 @@ const styles = StyleSheet.create({
   swapBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.primary,
+    color: colors.primary,
   },
   emptySlotBtn: {
     flexDirection: 'row',
@@ -1054,22 +1060,22 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: Colors.primarySoftBorder,
-    backgroundColor: Colors.primaryLight,
+    borderColor: colors.primarySoftBorder,
+    backgroundColor: colors.primaryLight,
   },
   emptySlotText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.primary,
+    color: colors.primary,
   },
   palengkeBanner: {
     marginHorizontal: 18,
     marginBottom: 10,
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.accentGreenLight,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#CBE3D3',
+    borderColor: colors.border,
     gap: 8,
   },
   palengkeBannerTop: {
@@ -1083,41 +1089,41 @@ const styles = StyleSheet.create({
   palengkeDivider: {
     width: 1,
     height: 36,
-    backgroundColor: '#CBE3D3',
+    backgroundColor: colors.border,
   },
   palengkeBannerLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
     letterSpacing: 0.5,
   },
   palengkeBannerValue: {
     fontSize: 24,
     fontWeight: '800',
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
     marginTop: 2,
   },
   palengkeBannerLabelSecondary: {
     fontSize: 10,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     letterSpacing: 0.4,
   },
   palengkeBannerValueSecondary: {
     fontSize: 18,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
     marginTop: 2,
   },
   palengkeBannerSub: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
   },
   palengkeIconCircle: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1127,9 +1133,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceSoft,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -1137,17 +1143,17 @@ const styles = StyleSheet.create({
   estimateCaptionText: {
     flex: 1,
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 15,
   },
   emptyPalengke: {
     marginHorizontal: 18,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 18,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
   },
   emptyPalengkeEmoji: {
     fontSize: 38,
@@ -1156,18 +1162,18 @@ const styles = StyleSheet.create({
   emptyPalengkeTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   emptyPalengkeBody: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 19,
   },
   goPlanBtn: {
     marginTop: 16,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     paddingHorizontal: 18,
     paddingVertical: 11,
     borderRadius: 12,
@@ -1175,7 +1181,7 @@ const styles = StyleSheet.create({
   goPlanBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
   catGroup: {
     marginHorizontal: 18,
@@ -1190,17 +1196,17 @@ const styles = StyleSheet.create({
   catTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   catCount: {
     fontSize: 12,
     fontWeight: '700',
   },
   catCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     overflow: 'hidden',
   },
   checkRow: {
@@ -1212,12 +1218,12 @@ const styles = StyleSheet.create({
   },
   checkRowBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderSoft,
+    borderBottomColor: colors.borderSoft,
   },
   qtyPill: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -1225,38 +1231,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   qtyPillDone: {
-    backgroundColor: Colors.surfaceSoft,
-    borderColor: Colors.borderWarm,
+    backgroundColor: colors.surfaceSoft,
+    borderColor: colors.borderWarm,
   },
   qtyPillText: {
     fontSize: 12,
     fontWeight: '800',
-    color: Colors.primaryDark,
+    color: colors.primaryDark,
   },
   qtyPillTextDone: {
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   checkName: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   checkNameDone: {
     textDecorationLine: 'line-through',
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   checkMeta: {
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 1,
   },
   checkPrice: {
     fontSize: 13,
     fontWeight: '800',
-    color: Colors.primary,
+    color: colors.primary,
   },
   checkPriceDone: {
-    color: Colors.textMuted,
+    color: colors.textMuted,
     textDecorationLine: 'line-through',
   },
   inPantryToggle: {
@@ -1274,10 +1280,10 @@ const styles = StyleSheet.create({
   inPantryBadgeText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
   },
   inPantryPill: {
-    backgroundColor: Colors.accentGreenLight,
+    backgroundColor: colors.accentGreenLight,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -1285,15 +1291,15 @@ const styles = StyleSheet.create({
   inPantryPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.accentGreenDark,
+    color: colors.accentGreenDark,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(24, 16, 11, 0.5)',
+    backgroundColor: colors.overlay,
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '82%',
@@ -1309,15 +1315,15 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   modalSearchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -1326,25 +1332,25 @@ const styles = StyleSheet.create({
   modalSearchInput: {
     flex: 1,
     fontSize: 14,
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
     padding: 0,
   },
   pickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.borderWarm,
   },
   pickerThumbBox: {
     width: 44,
     height: 44,
     borderRadius: 10,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -1359,11 +1365,11 @@ const styles = StyleSheet.create({
   pickerTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textCharcoal,
   },
   pickerMeta: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
 });

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookmarks } from '../../src/db';
-import { Colors } from '../../src/constants/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 import { useSpotlightTargets } from '../../src/context/SpotlightContext';
 import { SpotlightTargetKey } from '../../src/components/onboarding/SpotlightTour';
 
@@ -13,6 +13,7 @@ export default function TabLayout() {
   const { width: windowWidth } = useWindowDimensions();
   const isSmallPhone = windowWidth < 360;
   const { bookmarks } = useBookmarks();
+  const { colors } = useTheme();
   const spotlightTargets = useSpotlightTargets();
   const bookmarkCount = bookmarks.length > 0 ? bookmarks.length : undefined;
 
@@ -56,12 +57,12 @@ export default function TabLayout() {
         animation: 'none',
         lazy: false,
         freezeOnBlur: true,
-        sceneStyle: { backgroundColor: Colors.background },
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textMuted,
+        sceneStyle: { backgroundColor: colors.background },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          backgroundColor: Colors.background,
-          borderTopColor: Colors.borderWarm,
+          backgroundColor: colors.tabBarBg,
+          borderTopColor: colors.border,
           borderTopWidth: 1,
           height: tabHeight,
           paddingBottom: bottomInset,
@@ -156,10 +157,10 @@ export default function TabLayout() {
           tabBarButton: makeSpotlightTabButton('favorites'),
           tabBarBadge: bookmarkCount,
           tabBarBadgeStyle: {
-            backgroundColor: Colors.accentGreenDark,
+            backgroundColor: colors.accentGreenDark,
             fontSize: 10,
             fontWeight: '800',
-            color: Colors.white,
+            color: colors.white,
           },
           tabBarIcon: ({ color, focused }) => (
             <Ionicons

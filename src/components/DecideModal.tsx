@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe } from '../types';
-import { Colors, Shadows } from '../constants/theme';
+import { ThemeColors } from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 import { getRecipeImage } from '../constants/recipeImages';
 
 interface DecideModalProps {
@@ -30,6 +31,8 @@ export const DecideModal: React.FC<DecideModalProps> = ({
   onStartCooking,
   onReroll,
 }) => {
+  const { colors, shadows } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [cardScale] = useState(() => new Animated.Value(0.85));
   const [cardOpacity] = useState(() => new Animated.Value(0));
   const [spinAnim] = useState(() => new Animated.Value(0));
@@ -117,7 +120,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
         <Animated.View
           style={[
             styles.modalCard,
-            Shadows.popover,
+            shadows.popover,
             {
               opacity: cardOpacity,
               transform: [{ scale: cardScale }],
@@ -126,7 +129,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
         >
           {/* Header pill */}
           <View style={styles.headerPill}>
-            <Ionicons name="sparkles" size={14} color={Colors.primary} />
+            <Ionicons name="sparkles" size={14} color={colors.primary} />
             <Text style={styles.headerPillText}>TODAY'S ULAM PICK</Text>
           </View>
 
@@ -136,7 +139,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
             style={styles.closeBtn}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="close-circle" size={26} color={Colors.textMuted} />
+            <Ionicons name="close-circle" size={26} color={colors.textMuted} />
           </TouchableOpacity>
 
           {/* Recipe Icon & Header */}
@@ -157,7 +160,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
                 <Ionicons
                   name={(recipe.iconName as any) || 'restaurant'}
                   size={38}
-                  color={recipe.accentColor || Colors.primary}
+                  color={recipe.accentColor || colors.primary}
                 />
               )}
             </View>
@@ -168,19 +171,19 @@ export const DecideModal: React.FC<DecideModalProps> = ({
             {/* Badges */}
             <View style={styles.badgeRow}>
               <View style={styles.badge}>
-                <Ionicons name="pricetag-outline" size={13} color={Colors.primary} />
+                <Ionicons name="pricetag-outline" size={13} color={colors.primary} />
                 <Text style={styles.badgeText}>
                   ~₱{recipe.estimatedCostPhp}
                 </Text>
               </View>
 
               <View style={styles.badge}>
-                <Ionicons name="time-outline" size={13} color={Colors.tagTime} />
+                <Ionicons name="time-outline" size={13} color={colors.tagTime} />
                 <Text style={styles.badgeText}>{recipe.totalTimeMins} mins</Text>
               </View>
 
               <View style={styles.badge}>
-                <Ionicons name="trophy-outline" size={13} color={Colors.accentGreenDark} />
+                <Ionicons name="trophy-outline" size={13} color={colors.success} />
                 <Text style={styles.badgeText}>{recipe.skillLevel}</Text>
               </View>
             </View>
@@ -188,7 +191,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
             {/* Why it fits callout */}
             <View style={styles.whyBox}>
               <View style={styles.whyHeader}>
-                <Ionicons name="heart" size={14} color={Colors.primary} />
+                <Ionicons name="heart" size={14} color={colors.primary} />
                 <Text style={styles.whyTitle}>Why this is great for you today:</Text>
               </View>
               <Text style={styles.whyText}>{recipe.whyItFits}</Text>
@@ -203,7 +206,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
               style={styles.secondaryBtn}
             >
               <Animated.View style={{ transform: [{ rotate: spinInterpolate }] }}>
-                <Ionicons name="shuffle-outline" size={18} color={Colors.textCharcoal} />
+                <Ionicons name="shuffle-outline" size={18} color={colors.textPrimary} />
               </Animated.View>
               <Text style={styles.secondaryBtnText}>Pick Another</Text>
             </TouchableOpacity>
@@ -213,7 +216,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
               onPress={handleStart}
               style={styles.primaryBtn}
             >
-              <Ionicons name="play" size={18} color={Colors.white} />
+              <Ionicons name="play" size={18} color={colors.white} />
               <Text style={styles.primaryBtnText}>Start Cooking</Text>
             </TouchableOpacity>
           </View>
@@ -223,10 +226,11 @@ export const DecideModal: React.FC<DecideModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(25, 20, 15, 0.55)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -234,13 +238,13 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 400,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 24,
     padding: 22,
     alignItems: 'center',
     position: 'relative',
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   closeBtn: {
     position: 'absolute',
@@ -252,7 +256,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
@@ -261,7 +265,7 @@ const styles = StyleSheet.create({
   headerPillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: Colors.primaryDark,
+    color: colors.primary,
     letterSpacing: 0.6,
   },
   contentContainer: {
@@ -284,13 +288,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 21,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     textAlign: 'center',
     marginBottom: 6,
   },
   subtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: 16,
     paddingHorizontal: 10,
@@ -307,26 +311,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   badgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   whyBox: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primarySoft,
     borderRadius: 14,
     padding: 14,
     width: '100%',
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: Colors.primarySoftBorder,
+    borderColor: colors.primarySoftBorder,
   },
   whyHeader: {
     flexDirection: 'row',
@@ -337,11 +341,11 @@ const styles = StyleSheet.create({
   whyTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: colors.primary,
   },
   whyText: {
     fontSize: 13,
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     lineHeight: 18,
   },
   actionRow: {
@@ -357,14 +361,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 13,
     borderRadius: 14,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
   },
   secondaryBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   primaryBtn: {
     flex: 1.3,
@@ -374,11 +378,11 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 13,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   primaryBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.white,
+    color: colors.white,
   },
 });

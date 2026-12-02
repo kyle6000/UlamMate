@@ -28,6 +28,7 @@ const STORAGE_KEYS = {
   MEAL_PLANS: 'ulammate_meal_plans_v1',
   PALENGKE_CHECKLIST: 'ulammate_palengke_checklist_v1',
   ONBOARDING_PREFS: 'ulammate_onboarding_prefs_v1',
+  THEME_MODE: 'ulammate_theme_mode_v1',
 };
 
 // Common pantry staples default selected for convenient onboarding
@@ -123,6 +124,11 @@ export async function initDatabase(): Promise<void> {
             category TEXT NOT NULL,
             estimated_cost_php INTEGER DEFAULT 0,
             is_checked INTEGER DEFAULT 0
+          );
+
+          CREATE TABLE IF NOT EXISTS user_preferences (
+            key TEXT PRIMARY KEY,
+            value TEXT
           );
         `);
 
@@ -574,6 +580,57 @@ export async function saveUserName(name: string): Promise<void> {
   }
 
   await AsyncStorage.setItem(STORAGE_KEYS.USER_NAME, trimmed);
+}
+
+export type PersistedThemeMode = 'system' | 'light' | 'dark';
+
+export async function getThemeMode(): Promise<PersistedThemeMode | null> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      const row = (await sqliteDb.getFirstAsync(
+        'SELECT value FROM user_preferences WHERE key = ?',
+        ['theme_mode']
+      )) as { value: string } | null;
+      if (row?.value === 'system' || row?.value === 'light' || row?.value === 'dark') {
+        return row.value;
+      }
+    } catch (e) {
+      console.warn('SQLite get theme mode error:', e);
+    }
+  }
+
+  try {
+    const val = await AsyncStorage.getItem(STORAGE_KEYS.THEME_MODE);
+    if (val === 'system' || val === 'light' || val === 'dark') {
+      return val;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveThemeMode(mode: PersistedThemeMode): Promise<void> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.runAsync(
+        'INSERT OR REPLACE INTO user_preferences (key, value) VALUES (?, ?)',
+        ['theme_mode', mode]
+      );
+    } catch (e) {
+      console.warn('SQLite save theme mode error:', e);
+    }
+  }
+
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.THEME_MODE, mode);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 /**

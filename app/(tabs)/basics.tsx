@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,7 +17,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { BasicsGuide } from '../../src/types';
 import { getBasicsGuides } from '../../src/db';
-import { Colors, Shadows } from '../../src/constants/theme';
+import { ThemeColors } from '../../src/constants/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 import { useSideNav } from '../../src/context/SideNavContext';
 
 if (
@@ -32,6 +33,7 @@ interface SkillCardProps {
   index: number;
   isExpanded: boolean;
   onToggle: () => void;
+  styles: ReturnType<typeof createStyles>;
 }
 
 const SkillCard: React.FC<SkillCardProps> = ({
@@ -39,7 +41,9 @@ const SkillCard: React.FC<SkillCardProps> = ({
   index,
   isExpanded,
   onToggle,
+  styles,
 }) => {
+  const { colors, shadows } = useTheme();
   const [entranceAnim] = useState(() => new Animated.Value(0));
   const [slideAnim] = useState(() => new Animated.Value(14));
   const [chevronAnim] = useState(() => new Animated.Value(isExpanded ? 1 : 0));
@@ -117,7 +121,7 @@ const SkillCard: React.FC<SkillCardProps> = ({
     <Animated.View
       style={[
         styles.accordionCard,
-        Shadows.card,
+        shadows.card,
         {
           opacity: entranceAnim,
           transform: [{ translateY: slideAnim }, { scale: pressScale }],
@@ -139,7 +143,7 @@ const SkillCard: React.FC<SkillCardProps> = ({
 
         <View style={styles.chevronBox}>
           <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-            <Ionicons name="chevron-down" size={18} color={Colors.textMuted} />
+            <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
           </Animated.View>
         </View>
       </TouchableOpacity>
@@ -176,7 +180,7 @@ const SkillCard: React.FC<SkillCardProps> = ({
               <Ionicons
                 name="warning-outline"
                 size={15}
-                color="#B91C1C"
+                color={colors.danger}
                 style={{ marginTop: 1 }}
               />
               <Text style={styles.mistakeCalloutText}>
@@ -195,6 +199,8 @@ const SkillCard: React.FC<SkillCardProps> = ({
 export default function BasicsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const guides = getBasicsGuides();
   const [expandedIds, setExpandedIds] = useState<string[]>(['perfect-rice']);
 
@@ -268,7 +274,7 @@ export default function BasicsScreen() {
             activeOpacity={0.8}
             style={styles.backBtn}
           >
-            <Ionicons name="arrow-back" size={17} color={Colors.textCharcoal} />
+            <Ionicons name="arrow-back" size={17} color={colors.textPrimary} />
             <Text style={styles.backBtnText}>Back to Menu</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Kitchen Skills</Text>
@@ -285,6 +291,7 @@ export default function BasicsScreen() {
               index={index}
               isExpanded={expandedIds.includes(guide.id)}
               onToggle={() => toggleExpand(guide.id)}
+              styles={styles}
             />
           ))}
         </View>
@@ -293,10 +300,11 @@ export default function BasicsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   container: {
     flex: 1,
@@ -317,24 +325,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     marginBottom: 10,
   },
   backBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   headerTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
   },
   headerSubtitle: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   accordionList: {
@@ -342,10 +350,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   accordionCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: Colors.borderWarm,
+    borderColor: colors.border,
     overflow: 'hidden',
   },
   cardHeader: {
@@ -362,20 +370,20 @@ const styles = StyleSheet.create({
   tagLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#059669',
+    color: colors.success,
     letterSpacing: 0.5,
   },
   cardTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     lineHeight: 20,
   },
   chevronBox: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: Colors.surfaceSoft,
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -384,7 +392,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     paddingTop: 4,
     borderTopWidth: 1,
-    borderTopColor: Colors.borderSoft,
+    borderTopColor: colors.borderSoft,
     gap: 14,
   },
   stepsList: {
@@ -399,7 +407,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
@@ -407,28 +415,28 @@ const styles = StyleSheet.create({
   stepNumText: {
     fontSize: 11,
     fontWeight: '800',
-    color: Colors.white,
+    color: colors.white,
   },
   stepInstructionText: {
     flex: 1,
     fontSize: 12,
-    color: Colors.textCharcoal,
+    color: colors.textPrimary,
     lineHeight: 18,
   },
   mistakeCallout: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: colors.mistakeBg,
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: colors.mistakeBorder,
   },
   mistakeCalloutText: {
     flex: 1,
     fontSize: 12,
-    color: '#991B1B',
+    color: colors.mistakeText,
     lineHeight: 17,
   },
 });
