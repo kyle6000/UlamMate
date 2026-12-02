@@ -206,6 +206,46 @@ export const CookingActivityChart: React.FC<CookingActivityChartProps> = ({
       ? 'Same as last month'
       : 'Start cooking!';
 
+  if (history.length === 0) {
+    return (
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={onLogPress ?? (() => router.push('/(tabs)/decide'))}
+        style={[
+          styles.card,
+          Shadows.card,
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingVertical: 12,
+            paddingHorizontal: 14,
+          },
+        ]}
+      >
+        <View
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: 10,
+            backgroundColor: Colors.primaryLight,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name="stats-chart" size={18} color={Colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.cardTitle, { fontSize: 14 }]}>Kusina Activity</Text>
+          <Text style={[styles.cardSubtitle, { marginTop: 1 }]}>
+            Log your first cooked dish to unlock your Kusina activity graph
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+      </TouchableOpacity>
+    );
+  }
+
   return (
     <View style={[styles.card, Shadows.card]}>
       {/* Header Row */}

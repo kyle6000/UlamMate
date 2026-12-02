@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform, InteractionManager } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ import {
   SpotlightProvider,
   useSpotlightTargets,
 } from '../src/context/SpotlightContext';
+import { SideNavProvider } from '../src/context/SideNavContext';
 import {
   configureNotificationHandler,
   ensureAndroidNotificationChannel,
@@ -81,14 +82,12 @@ function RootLayoutContent() {
         // ignore
       }
     }
-    await saveUserName(cleaned);
-    try {
-      await AsyncStorage.setItem(ONBOARDING_PREFS_KEY, JSON.stringify(preferences));
-    } catch {
-      // ignore
-    }
     setUserName(cleaned);
     setTourVisible(true);
+    InteractionManager.runAfterInteractions(() => {
+      saveUserName(cleaned).catch(() => {});
+      AsyncStorage.setItem(ONBOARDING_PREFS_KEY, JSON.stringify(preferences)).catch(() => {});
+    });
   };
 
   const handleOnboardingSkip = async () => {
@@ -99,9 +98,10 @@ function RootLayoutContent() {
   const handleTourStepFocus = useCallback(
     (targetKey: SpotlightTargetKey) => {
       const routeMap: Record<SpotlightTargetKey, string> = {
+        kusina: '/(tabs)',
         decide: '/(tabs)/decide',
         pantry: '/(tabs)/pantry',
-        skills: '/(tabs)/log-dish',
+        plano: '/(tabs)/plano',
         favorites: '/(tabs)/saved',
       };
       router.navigate(routeMap[targetKey] as any);
@@ -130,8 +130,8 @@ function RootLayoutContent() {
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: Colors.background },
-                animation: 'fade',
-                animationDuration: 250,
+                freezeOnBlur: true,
+                animation: 'slide_from_right',
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -140,8 +140,8 @@ function RootLayoutContent() {
                 options={{
                   headerShown: false,
                   presentation: 'card',
-                  animation: 'fade',
-                  animationDuration: 220,
+                  freezeOnBlur: true,
+                  animation: 'slide_from_right',
                 }}
               />
               <Stack.Screen
@@ -149,6 +149,7 @@ function RootLayoutContent() {
                 options={{
                   headerShown: false,
                   presentation: 'card',
+                  freezeOnBlur: true,
                   animation: 'slide_from_right',
                 }}
               />
@@ -173,7 +174,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <SpotlightProvider>
-        <RootLayoutContent />
+        <SideNavProvider>
+          <RootLayoutContent />
+        </SideNavProvider>
       </SpotlightProvider>
     </SafeAreaProvider>
   );

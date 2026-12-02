@@ -1,16 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   StyleSheet,
   Platform,
   Animated,
   Modal,
+  InteractionManager,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe, CookingLogEntry } from '../../src/types';
@@ -21,6 +22,7 @@ import {
   useBookmarks,
 } from '../../src/db';
 import { Colors, Shadows } from '../../src/constants/theme';
+import { HamburgerMenuButton } from '../../src/context/SideNavContext';
 
 interface SavedCardItemProps {
   recipe: Recipe;
@@ -29,7 +31,7 @@ interface SavedCardItemProps {
   onToggleBookmark: () => void;
 }
 
-const SavedCardItem: React.FC<SavedCardItemProps> = ({
+const SavedCardItem: React.FC<SavedCardItemProps> = React.memo(({
   recipe,
   index,
   onPress,
@@ -119,7 +121,9 @@ const SavedCardItem: React.FC<SavedCardItemProps> = ({
       </TouchableOpacity>
     </Animated.View>
   );
-};
+});
+
+SavedCardItem.displayName = 'SavedCardItem';
 
 export default function SavedScreen() {
   const router = useRouter();
@@ -129,7 +133,7 @@ export default function SavedScreen() {
   const [history, setHistory] = useState<CookingLogEntry[]>([]);
   const [confirmClearVisible, setConfirmClearVisible] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [allRecipes, cookHistory] = await Promise.all([
         getAllRecipes(),
@@ -140,11 +144,20 @@ export default function SavedScreen() {
     } catch (e) {
       console.warn('Error loading favorites screen data:', e);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const task = InteractionManager.runAfterInteractions(() => {
+        loadData();
+      });
+      return () => task.cancel();
+    }, [loadData])
+  );
 
   const handleToggleBookmark = async (id: string) => {
     if (Platform.OS !== 'web') {
@@ -174,34 +187,46 @@ export default function SavedScreen() {
     bookmarkedIds.includes(r.id)
   );
 
+  const renderSavedItem = useCallback(
+    ({ item, index }: { item: Recipe; index: number }) => (
+      <View style={styles.listSection}>
+        <SavedCardItem
+          recipe={item}
+          index={index}
+          onPress={() => router.push(`/recipe/${item.id}`)}
+          onToggleBookmark={() => handleToggleBookmark(item.id)}
+        />
+      </View>
+    ),
+    [router]
+  );
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView
+    <View style={[styles.safeArea, { paddingTop: insets.top }]}>
+      <FlatList
         style={styles.container}
         contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 88 }]}
+        data={bookmarkedRecipes}
+        keyExtractor={(item) => item.id}
+        renderItem={renderSavedItem}
+        initialNumToRender={Platform.OS === 'web' ? 50 : 8}
+        maxToRenderPerBatch={10}
+        windowSize={11}
+        removeClippedSubviews={Platform.OS !== 'web'}
         showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Favorites</Text>
-          <Text style={styles.headerSubtitle}>
-            Your go-to comfort dishes, stored 100% offline on your device.
-          </Text>
-        </View>
-
-        {/* Favorites List */}
-        <View style={styles.listSection}>
-          {bookmarkedRecipes.length > 0 ? (
-            bookmarkedRecipes.map((recipe, idx) => (
-              <SavedCardItem
-                key={recipe.id}
-                recipe={recipe}
-                index={idx}
-                onPress={() => router.push(`/recipe/${recipe.id}`)}
-                onToggleBookmark={() => handleToggleBookmark(recipe.id)}
-              />
-            ))
-          ) : (
+        ListHeaderComponent={
+          <View style={[styles.header, { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerTitle}>Favorites</Text>
+              <Text style={styles.headerSubtitle}>
+                Your go-to comfort dishes, stored 100% offline on your device.
+              </Text>
+            </View>
+            <HamburgerMenuButton />
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.listSection}>
             <View style={styles.emptyCard}>
               <View style={styles.emptyIconCircle}>
                 <Ionicons name="bookmark-outline" size={32} color={Colors.primary} />
@@ -217,49 +242,49 @@ export default function SavedScreen() {
                 <Text style={styles.exploreBtnText}>Explore Ulam Ideas</Text>
               </TouchableOpacity>
             </View>
-          )}
-        </View>
-
-        {/* Cooking History Section */}
-        {history.length > 0 && (
-          <View style={styles.historySection}>
-            <View style={styles.historyHeaderRow}>
-              <Text style={styles.historyHeading}>
-                Recent Cooking History ({history.length})
-              </Text>
-              <TouchableOpacity
-                onPress={() => setConfirmClearVisible(true)}
-                style={styles.clearHistoryBtn}
-              >
-                <Ionicons name="trash-outline" size={14} color="#DC2626" />
-                <Text style={styles.clearHistoryBtnText}>Clear</Text>
-              </TouchableOpacity>
-            </View>
-            {history.map((log) => (
-              <View key={log.id} style={styles.historyItem}>
-                <Ionicons name="checkmark-circle" size={16} color={Colors.accentGreenDark} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.historyItemTitle}>{log.recipeTitle}</Text>
-                  <Text style={styles.historyItemDate}>
-                    {new Date(log.cookedAt).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}
-                  </Text>
-                </View>
+          </View>
+        }
+        ListFooterComponent={
+          history.length > 0 ? (
+            <View style={styles.historySection}>
+              <View style={styles.historyHeaderRow}>
+                <Text style={styles.historyHeading}>
+                  Recent Cooking History ({history.length})
+                </Text>
                 <TouchableOpacity
-                  onPress={() => router.push(`/recipe/${log.recipeId}`)}
-                  style={styles.cookAgainPill}
+                  onPress={() => setConfirmClearVisible(true)}
+                  style={styles.clearHistoryBtn}
                 >
-                  <Text style={styles.cookAgainText}>Cook Again</Text>
+                  <Ionicons name="trash-outline" size={14} color="#DC2626" />
+                  <Text style={styles.clearHistoryBtnText}>Clear</Text>
                 </TouchableOpacity>
               </View>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+              {history.map((log) => (
+                <View key={log.id} style={styles.historyItem}>
+                  <Ionicons name="checkmark-circle" size={16} color={Colors.accentGreenDark} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.historyItemTitle}>{log.recipeTitle}</Text>
+                    <Text style={styles.historyItemDate}>
+                      {new Date(log.cookedAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => router.push(`/recipe/${log.recipeId}`)}
+                    style={styles.cookAgainPill}
+                  >
+                    <Text style={styles.cookAgainText}>Cook Again</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          ) : null
+        }
+      />
 
       {/* Clear History Confirmation Modal */}
       <Modal
@@ -294,7 +319,7 @@ export default function SavedScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

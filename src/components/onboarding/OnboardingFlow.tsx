@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Reanimated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UlamMateAnimatedIcon } from '../UlamMateAnimatedIcon';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -34,6 +35,7 @@ export type TimeWindowKey = 'auto' | 'morning' | 'afternoon' | 'evening';
 export interface MealNotificationPrefs {
   breakfast: boolean; // Morning Pick
   lunch: boolean;     // Afternoon Pick
+  merienda?: boolean; // Merienda Pick
   dinner: boolean;    // Evening Pick
 }
 
@@ -51,7 +53,7 @@ export interface OnboardingFlowProps {
   onSkip?: () => void;
 }
 
-const TOTAL_STEPS = 10;
+const TOTAL_STEPS = 8;
 
 const PALETTE = {
   bg: '#FFFDF8',
@@ -167,10 +169,71 @@ const SKILL_OPTIONS: { id: SkillLevel; label: string; desc: string; emoji: strin
 ];
 
 const BUDGET_OPTIONS: { id: BudgetTier; label: string; range: string }[] = [
-  { id: 'tipid', label: 'Petsa de Peligro', range: '₱45 – ₱135' },
-  { id: 'sulit', label: 'Sulit Everyday', range: '₱160 – ₱250' },
+  { id: 'tipid', label: 'Petsa de Peligro', range: 'Under ₱150' },
+  { id: 'sulit', label: 'Sulit Everyday', range: '₱150 – ₱300' },
   { id: 'handaan', label: 'Weekend Feast', range: '₱300+' },
 ];
+
+const MemoVibeCard = React.memo<{
+  vibe: { id: string; title: string; sub: string; emoji: string };
+  active: boolean;
+  onPress: () => void;
+}>(({ vibe, active, onPress }) => (
+  <TouchableOpacity
+    onPress={onPress}
+    style={[styles.vibeCard, active && styles.vibeCardActive]}
+    activeOpacity={0.85}
+  >
+    <Text style={styles.vibeEmoji}>{vibe.emoji}</Text>
+    <Text style={[styles.vibeTitle, active && styles.vibeTitleActive]}>
+      {vibe.title}
+    </Text>
+    <Text style={styles.vibeSub}>{vibe.sub}</Text>
+  </TouchableOpacity>
+));
+MemoVibeCard.displayName = 'MemoVibeCard';
+
+const MemoSkillRow = React.memo<{
+  opt: { id: SkillLevel; label: string; desc: string; emoji: string };
+  active: boolean;
+  onPress: () => void;
+}>(({ opt, active, onPress }) => (
+  <TouchableOpacity
+    onPress={onPress}
+    style={[styles.selectRow, active && styles.selectRowActive]}
+    activeOpacity={0.85}
+  >
+    <Text style={styles.rowEmoji}>{opt.emoji}</Text>
+    <View style={styles.rowTextWrap}>
+      <Text style={[styles.rowTitle, active && styles.rowTitleActive]}>
+        {opt.label}
+      </Text>
+      <Text style={styles.rowDesc}>{opt.desc}</Text>
+    </View>
+    <View style={[styles.radioOuter, active && styles.radioOuterActive]}>
+      {active && <View style={styles.radioInner} />}
+    </View>
+  </TouchableOpacity>
+));
+MemoSkillRow.displayName = 'MemoSkillRow';
+
+const MemoBudgetCard = React.memo<{
+  b: { id: BudgetTier; label: string; range: string };
+  active: boolean;
+  onPress: () => void;
+}>(({ b, active, onPress }) => (
+  <TouchableOpacity
+    onPress={onPress}
+    style={[styles.budgetCard, active && styles.budgetCardActive]}
+    activeOpacity={0.85}
+  >
+    <Text style={[styles.budgetLabel, active && styles.budgetLabelActive]}>
+      {b.label}
+    </Text>
+    <Text style={styles.budgetRange}>{b.range}</Text>
+  </TouchableOpacity>
+));
+MemoBudgetCard.displayName = 'MemoBudgetCard';
 
 const CONFETTI_COLORS = ['#D95D39', '#7CA843', '#D99B38', '#F2A65A', '#E67B6A'];
 
@@ -266,12 +329,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const [step, setStep] = useState<number>(1);
   const [nameInput, setNameInput] = useState<string>(initialName);
   const [demoPantry, setDemoPantry] = useState<string[]>(['chicken', 'garlic', 'soy']);
-  const [kusinaVibes, setKusinaVibes] = useState<string[]>(['soups', 'stews']);
+  const [kusinaVibes, setKusinaVibes] = useState<string[]>([]);
   const [skillLevel, setSkillLevel] = useState<SkillLevel>('beginner');
   const [budgetTier, setBudgetTier] = useState<BudgetTier>('sulit');
   const [mealNotifications, setMealNotifications] = useState<MealNotificationPrefs>({
     breakfast: true,
     lunch: true,
+    merienda: true,
     dinner: true,
   });
   const [demoSpinIndex, setDemoSpinIndex] = useState<number>(0);
@@ -292,9 +356,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const [splashProgress] = useState(() => new Animated.Value(0));
   const isDismissingSplash = useRef(false);
 
-  // Step transition & smooth progress bar animation values
-  const [fadeAnim] = useState(() => new Animated.Value(1));
-  const [slideAnim] = useState(() => new Animated.Value(0));
+  // Smooth progress bar animation value
   const [progressAnim] = useState(() => new Animated.Value(1 / TOTAL_STEPS));
 
   useEffect(() => {
@@ -357,35 +419,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   };
 
   const transitionToStep = (nextStep: number) => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 130,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: nextStep > step ? -14 : 14,
-        duration: 130,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      setStep(nextStep);
-      slideAnim.setValue(nextStep > step ? 14 : -14);
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 210,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 210,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    });
+    setStep(nextStep);
   };
 
   const handleNext = () => {
@@ -394,7 +428,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     } else {
       onComplete({
         userName: displayName,
-        kusinaVibes: kusinaVibes.length > 0 ? kusinaVibes : ['stews'],
+        kusinaVibes,
         skillLevel,
         budgetTier,
         mealNotifications,
@@ -641,27 +675,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <UlamMateAnimatedIcon size={compactMascotSize} variant="mascot" />
             <Text style={styles.stepTitle}>Pick Your Kusina Vibes</Text>
             <Text style={styles.bodyCopy}>
-              Select the styles of ulam you love most. You can explore every category anytime.
+              Select the styles of ulam you love most, or leave unselected to explore all categories.
             </Text>
 
             <View style={styles.vibeGrid}>
-              {KUSINA_VIBES.map((vibe) => {
-                const active = kusinaVibes.includes(vibe.id);
-                return (
-                  <TouchableOpacity
-                    key={vibe.id}
-                    onPress={() => toggleVibe(vibe.id)}
-                    style={[styles.vibeCard, active && styles.vibeCardActive]}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.vibeEmoji}>{vibe.emoji}</Text>
-                    <Text style={[styles.vibeTitle, active && styles.vibeTitleActive]}>
-                      {vibe.title}
-                    </Text>
-                    <Text style={styles.vibeSub}>{vibe.sub}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {KUSINA_VIBES.map((vibe) => (
+                <MemoVibeCard
+                  key={vibe.id}
+                  vibe={vibe}
+                  active={kusinaVibes.includes(vibe.id)}
+                  onPress={() => toggleVibe(vibe.id)}
+                />
+              ))}
             </View>
           </View>
         );
@@ -677,48 +702,26 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
             <Text style={styles.sectionLabel}>COOKING EXPERIENCE</Text>
             <View style={styles.stackList}>
-              {SKILL_OPTIONS.map((opt) => {
-                const active = skillLevel === opt.id;
-                return (
-                  <TouchableOpacity
-                    key={opt.id}
-                    onPress={() => setSkillLevel(opt.id)}
-                    style={[styles.selectRow, active && styles.selectRowActive]}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.rowEmoji}>{opt.emoji}</Text>
-                    <View style={styles.rowTextWrap}>
-                      <Text style={[styles.rowTitle, active && styles.rowTitleActive]}>
-                        {opt.label}
-                      </Text>
-                      <Text style={styles.rowDesc}>{opt.desc}</Text>
-                    </View>
-                    <View style={[styles.radioOuter, active && styles.radioOuterActive]}>
-                      {active && <View style={styles.radioInner} />}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
+              {SKILL_OPTIONS.map((opt) => (
+                <MemoSkillRow
+                  key={opt.id}
+                  opt={opt}
+                  active={skillLevel === opt.id}
+                  onPress={() => setSkillLevel(opt.id)}
+                />
+              ))}
             </View>
 
             <Text style={[styles.sectionLabel, { marginTop: 14 }]}>TYPICAL ULAM BUDGET</Text>
             <View style={styles.budgetRow}>
-              {BUDGET_OPTIONS.map((b) => {
-                const active = budgetTier === b.id;
-                return (
-                  <TouchableOpacity
-                    key={b.id}
-                    onPress={() => setBudgetTier(b.id)}
-                    style={[styles.budgetCard, active && styles.budgetCardActive]}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={[styles.budgetLabel, active && styles.budgetLabelActive]}>
-                      {b.label}
-                    </Text>
-                    <Text style={styles.budgetRange}>{b.range}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {BUDGET_OPTIONS.map((b) => (
+                <MemoBudgetCard
+                  key={b.id}
+                  b={b}
+                  active={budgetTier === b.id}
+                  onPress={() => setBudgetTier(b.id)}
+                />
+              ))}
             </View>
           </View>
         );
@@ -726,69 +729,64 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       case 7:
         return (
           <View style={styles.centerBlock}>
-            <ConfettiBurst />
-            <UlamMateAnimatedIcon size={isCompactHeight ? 128 : 152} variant="mascot" />
-            <View style={[styles.pillBadge, { backgroundColor: '#EAF4DF', borderColor: '#C5DFAA' }]}>
-              <Text style={[styles.pillBadgeText, { color: '#4E7521' }]}>
-                KUSINA PROFILE READY
-              </Text>
-            </View>
-            <Text style={styles.stepTitle}>Ayos, {displayName}! You’re All Set</Text>
-            <Text style={styles.bodyCopy}>
-              Your offline Filipino recipe library is ready—no internet or account sign-up needed.
-            </Text>
-
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryLine}>
-                🍲 <Text style={styles.boldText}>{kusinaVibes.length || 1} Kusina Vibes</Text>{' '}
-                selected
-              </Text>
-              <Text style={styles.summaryLine}>
-                👨‍🍳 Skill:{' '}
-                <Text style={styles.boldText}>
-                  {SKILL_OPTIONS.find((s) => s.id === skillLevel)?.label}
-                </Text>
-              </Text>
-              <Text style={styles.summaryLine}>
-                💰 Budget:{' '}
-                <Text style={styles.boldText}>
-                  {BUDGET_OPTIONS.find((b) => b.id === budgetTier)?.label}
-                </Text>
-              </Text>
-            </View>
-          </View>
-        );
-
-      case 8:
-        return (
-          <View style={styles.centerBlock}>
             <UlamMateAnimatedIcon size={compactMascotSize} variant="mascot" />
             <Text style={styles.stepTitle}>Never Forget to Cook 🍲</Text>
             <Text style={styles.bodyCopy}>
-              Let UlamMate send you friendly daily reminders before{' '}
-              <Text style={styles.boldText}>Almusal, Tanghalian, Merienda, and Hapunan</Text> so
-              you are always ready to cook.
+              Tap any meal below to toggle daily reminders for{' '}
+              <Text style={styles.boldText}>Almusal, Tanghalian, Merienda, and Hapunan</Text>.
             </Text>
 
-            {/* Meal reminder preview cards */}
+            {/* Interactive Meal reminder rows */}
             <View style={styles.stackList}>
-              {[
-                { emoji: '🌅', label: 'Almusal (Breakfast)', time: '7:00 AM' },
-                { emoji: '☀️', label: 'Tanghalian (Lunch)', time: '11:30 AM' },
-                { emoji: '🥟', label: 'Merienda', time: '3:30 PM' },
-                { emoji: '🌙', label: 'Hapunan (Dinner)', time: '6:30 PM' },
-              ].map((item) => (
-                <View key={item.label} style={styles.notifPreviewRow}>
-                  <Text style={styles.rowEmoji}>{item.emoji}</Text>
-                  <View style={styles.rowTextWrap}>
-                    <Text style={styles.rowTitle}>{item.label}</Text>
-                    <Text style={styles.rowDesc}>{item.time} daily</Text>
-                  </View>
-                  <View style={styles.notifTimeBadge}>
-                    <Text style={styles.notifTimeBadgeText}>{item.time}</Text>
-                  </View>
-                </View>
-              ))}
+              {(
+                [
+                  { key: 'breakfast', emoji: '🌅', label: 'Almusal (Breakfast)', time: '7:00 AM' },
+                  { key: 'lunch', emoji: '☀️', label: 'Tanghalian (Lunch)', time: '11:30 AM' },
+                  { key: 'merienda', emoji: '🥟', label: 'Merienda', time: '3:30 PM' },
+                  { key: 'dinner', emoji: '🌙', label: 'Hapunan (Dinner)', time: '6:30 PM' },
+                ] as const
+              ).map((item) => {
+                const enabled = Boolean(mealNotifications[item.key]);
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    activeOpacity={0.82}
+                    onPress={() =>
+                      setMealNotifications((prev) => ({
+                        ...prev,
+                        [item.key]: !prev[item.key],
+                      }))
+                    }
+                    style={[
+                      styles.notifPreviewRow,
+                      !enabled && { opacity: 0.55 },
+                    ]}
+                  >
+                    <Text style={styles.rowEmoji}>{item.emoji}</Text>
+                    <View style={styles.rowTextWrap}>
+                      <Text style={styles.rowTitle}>{item.label}</Text>
+                      <Text style={styles.rowDesc}>
+                        {enabled ? `${item.time} daily` : 'Paused'}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.notifTimeBadge,
+                        !enabled && { backgroundColor: '#EFEAE3' },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.notifTimeBadgeText,
+                          !enabled && { color: '#6E5849' },
+                        ]}
+                      >
+                        {enabled ? item.time : 'Off'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             {/* CTA Buttons */}
@@ -817,57 +815,61 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
               </TouchableOpacity>
             )}
 
-            <TouchableOpacity
-              onPress={handleSkipNotifications}
-              style={styles.skipNotifLink}
-              hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
-            >
-              <Text style={styles.skipNotifLinkText}>Skip for now</Text>
-            </TouchableOpacity>
+            {notifRequestState !== 'granted' && (
+              <TouchableOpacity
+                onPress={handleSkipNotifications}
+                style={styles.skipNotifLink}
+                hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+              >
+                <Text style={styles.skipNotifLinkText}>Skip for now</Text>
+              </TouchableOpacity>
+            )}
           </View>
         );
 
-      case 9:
-        return (
-          <View style={styles.centerBlock}>
-            <UlamMateAnimatedIcon size={stepMascotSize} variant="mascot" />
-            <Text style={styles.stepTitle}>Built-In Kusina Helpers</Text>
-            <Text style={styles.bodyCopy}>
-              Even when you’re missing an ingredient mid-cook, UlamMate keeps your dish on track.
-            </Text>
-
-            <View style={styles.featureCard}>
-              <Text style={styles.featureHeader}>🔄 Instant Ingredient Substitutes</Text>
-              <Text style={styles.featureDetail}>
-                Out of <Text style={styles.boldText}>Calamansi</Text> or{' '}
-                <Text style={styles.boldText}>Patis</Text>? Tap any ingredient inside a recipe for
-                offline household swaps.
-              </Text>
-            </View>
-
-            <View style={[styles.featureCard, { marginTop: 12 }]}>
-              <Text style={styles.featureHeader}>⏱ Hands-Free Step Timers & Troubleshooting</Text>
-              <Text style={styles.featureDetail}>
-                Launch built-in countdown timers on cooking steps and check quick fixes if a dish
-                turns too salty or needs rescuing.
-              </Text>
-            </View>
-          </View>
-        );
-
-      case 10:
+      case 8:
       default:
         return (
           <View style={styles.centerBlock}>
+            <ConfettiBurst />
             <UlamMateAnimatedIcon size={heroMascotSize} variant="full" style={styles.mascotSpacing} />
+            <View style={[styles.pillBadge, { backgroundColor: '#EAF4DF', borderColor: '#C5DFAA' }]}>
+              <Text style={[styles.pillBadgeText, { color: '#4E7521' }]}>
+                KUSINA PROFILE READY
+              </Text>
+            </View>
             <Text style={[styles.heroTitle, isNarrow && { fontSize: 24, lineHeight: 31 }]}>
               {timeContext.greeting},{'\n'}
               <Text style={styles.accentText}>{displayName}!</Text>
             </Text>
             <Text style={styles.bodyCopy}>
-              Your Kusina is ready with 35+ offline Filipino recipes. Next up: a quick 4-step
-              spotlight tour of your tabs.
+              Your offline Filipino recipe library is ready. Next up: a quick 5-step spotlight tour of your tabs.
             </Text>
+
+            <View style={styles.summaryBox}>
+              <Text style={styles.summaryLine}>
+                🍲{' '}
+                <Text style={styles.boldText}>
+                  {kusinaVibes.length > 0
+                    ? `${kusinaVibes.length} Kusina Vibe${kusinaVibes.length > 1 ? 's' : ''}`
+                    : 'All Categories'}
+                </Text>{' '}
+                selected
+              </Text>
+              <Text style={styles.summaryLine}>
+                👨‍🍳 Skill:{' '}
+                <Text style={styles.boldText}>
+                  {SKILL_OPTIONS.find((s) => s.id === skillLevel)?.label}
+                </Text>
+              </Text>
+              <Text style={styles.summaryLine}>
+                💰 Budget:{' '}
+                <Text style={styles.boldText}>
+                  {BUDGET_OPTIONS.find((b) => b.id === budgetTier)?.label} (
+                  {BUDGET_OPTIONS.find((b) => b.id === budgetTier)?.range})
+                </Text>
+              </Text>
+            </View>
           </View>
         );
     }
@@ -923,14 +925,14 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <Animated.View
-            style={[
-              styles.animatedPane,
-              { maxWidth: 520, alignSelf: 'center', opacity: fadeAnim, transform: [{ translateX: slideAnim }] },
-            ]}
+          <Reanimated.View
+            key={step}
+            entering={FadeInRight.duration(220)}
+            exiting={FadeOutLeft.duration(180)}
+            style={[styles.animatedPane, { maxWidth: 520, alignSelf: 'center' }]}
           >
             {renderStepBody()}
-          </Animated.View>
+          </Reanimated.View>
         </ScrollView>
 
         {/* Bottom Primary CTA */}

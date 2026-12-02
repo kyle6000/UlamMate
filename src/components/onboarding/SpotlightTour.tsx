@@ -1,17 +1,33 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated,
-  Easing,
-  Modal,
+  Platform,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Defs, Mask, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useResponsive } from '../../hooks/useResponsive';
 
-export type SpotlightTargetKey = 'decide' | 'pantry' | 'skills' | 'favorites';
+export type SpotlightTargetKey =
+  | 'kusina'
+  | 'decide'
+  | 'pantry'
+  | 'plano'
+  | 'favorites';
 
 export interface SpotlightRect {
   x: number;
@@ -30,7 +46,7 @@ export interface SpotlightStepConfig {
 
 export interface SpotlightTourProps {
   visible: boolean;
-  /** Refs attached to your Decide, Pantry, Skills, and Favorites tab/button views */
+  /** Refs attached to Kusina, Decide, Pantry, Plano, and Favorites tab views */
   targets: Partial<Record<SpotlightTargetKey, React.RefObject<any>>>;
   /** Optional callback to switch the active underlying tab as the user advances */
   onStepFocus?: (targetKey: SpotlightTargetKey) => void;
@@ -40,32 +56,40 @@ export interface SpotlightTourProps {
 
 const TOUR_STEPS: SpotlightStepConfig[] = [
   {
+    key: 'kusina',
+    badge: 'STEP 1 OF 5',
+    title: 'Kusina Home',
+    description:
+      'Your daily home dashboard with time-of-day ulam picks, your cooking activity graph, and quick shortcuts to every tool.',
+    emoji: '🏠',
+  },
+  {
     key: 'decide',
-    badge: 'STEP 1 OF 4',
+    badge: 'STEP 2 OF 5',
     title: 'Decide My Ulam',
     description:
-      'Stuck on “Anong ulam?” Filter recipes by budget (₱–₱₱₱), prep time, and skill level, or tap Decide For Me for an instant pick.',
+      'Stuck on “Anong ulam?” Filter recipes by budget (Under ₱150, ₱150 – ₱300, ₱300+), prep time, and skill level, or tap Pick My Ulam for an instant pick.',
     emoji: '🍲',
   },
   {
     key: 'pantry',
-    badge: 'STEP 2 OF 4',
+    badge: 'STEP 3 OF 5',
     title: 'Pantry Match',
     description:
       'Check off what is already in your ref or cupboard—or add custom items—to immediately see which Filipino recipes you can cook right now.',
     emoji: '🧺',
   },
   {
-    key: 'skills',
-    badge: 'STEP 3 OF 4',
-    title: 'Add & Log Your Ulam',
+    key: 'plano',
+    badge: 'STEP 4 OF 5',
+    title: 'Plano & Palengke List',
     description:
-      'Log dishes you cook outside the built-in 35, attach a photo and ingredients, and automatically add them to Decide, Pantry, and your Kusina activity graph.',
-    emoji: '📝',
+      'Plan your 7-day Almusal, Tanghalian (or Baon), and Hapunan—or tap Auto-Fill My Week—and get an auto-generated Palengke shopping list.',
+    emoji: '📅',
   },
   {
     key: 'favorites',
-    badge: 'STEP 4 OF 4',
+    badge: 'STEP 5 OF 5',
     title: 'Saved & Cooking Log',
     description:
       'Bookmark your go-to lutong bahay hits and track your cooking history for one-tap offline access anytime.',
@@ -75,6 +99,9 @@ const TOUR_STEPS: SpotlightStepConfig[] = [
 
 const OVERLAY_COLOR = 'rgba(24, 16, 11, 0.78)';
 const PADDING = 6;
+const CUTOUT_RADIUS = 14;
+
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 export const SpotlightTour: React.FC<SpotlightTourProps> = ({
   visible,
@@ -86,128 +113,140 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
   const { width: windowWidth, height: windowHeight, isSmallPhone } = useResponsive();
   const insets = useSafeAreaInsets();
   const rootRef = useRef<View>(null);
-  const [stepIndex, setStepIndex] = useState<number>(0);
-  const [rect, setRect] = useState<SpotlightRect | null>(null);
 
-  const [pulseAnim] = useState(() => new Animated.Value(0));
-  const [cardFade] = useState(() => new Animated.Value(0));
-  const [cardSlide] = useState(() => new Animated.Value(10));
+  const [stepIndex, setStepIndex] = useState<number>(0);
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
+    width: windowWidth,
+    height: windowHeight,
+  });
+  const containerWidth = containerSize.width;
+  const containerHeight = containerSize.height;
+  const [cachedRects, setCachedRects] = useState<
+    Partial<Record<SpotlightTargetKey, SpotlightRect>>
+  >({});
+
+  // Reanimated shared values for 60fps UI-thread spotlight & pulse
+  const spotX = useSharedValue(windowWidth / 2 - 36);
+  const spotY = useSharedValue(windowHeight - 80);
+  const spotW = useSharedValue(72);
+  const spotH = useSharedValue(56);
+  const pulseScale = useSharedValue(1);
 
   const currentStep = TOUR_STEPS[stepIndex];
+  const rect = cachedRects[currentStep.key] ?? null;
 
+  // Pulse loop on UI thread
   useEffect(() => {
     if (!visible) {
       setStepIndex(0);
-      setRect(null);
+      setCachedRects({});
       return;
     }
 
-    const pulseLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 950,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0,
-          duration: 950,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
+    pulseScale.value = withRepeat(
+      withSequence(
+        withTiming(1.04, { duration: 900 }),
+        withTiming(1, { duration: 900 })
+      ),
+      -1,
+      true
     );
+  }, [visible, pulseScale]);
 
-    pulseLoop.start();
-    return () => pulseLoop.stop();
-  }, [visible, pulseAnim]);
+  // Cache all 5 tab target coordinates once on initial layout
+  const measureAllTargetsOnce = useCallback(() => {
+    const keys: SpotlightTargetKey[] = [
+      'kusina',
+      'decide',
+      'pantry',
+      'plano',
+      'favorites',
+    ];
 
-  const measureCurrentTarget = useCallback(() => {
-    const targetRef = targets[currentStep.key];
-    if (targetRef?.current && typeof targetRef.current.measureInWindow === 'function') {
-      targetRef.current.measureInWindow((tx: number, ty: number, width: number, height: number) => {
-        if (width <= 0 || height <= 0) {
-          setRect(null);
-          return;
+    const measureWithOffset = (rx: number, ry: number) => {
+      const androidStatusOffset =
+        Platform.OS === 'android' ? StatusBar.currentHeight ?? insets.top : 0;
+
+      keys.forEach((key) => {
+        const targetRef = targets[key];
+        if (targetRef?.current && typeof targetRef.current.measureInWindow === 'function') {
+          targetRef.current.measureInWindow(
+            (tx: number, ty: number, width: number, height: number) => {
+              if (width <= 0 || height <= 0) return;
+              const x = tx - rx;
+              // If rootRef sits at ry = 0 on Android Edge-to-Edge while measureInWindow
+              // omits status bar height (or vice versa), align using ry or status bar offset.
+              const rawY = ty - ry;
+              const y =
+                Platform.OS === 'android' && ry === 0 && rawY < windowHeight - 160
+                  ? rawY + androidStatusOffset
+                  : rawY;
+
+              const padX = Math.min(
+                PADDING,
+                Math.max(2, x - 2),
+                Math.max(2, containerWidth - (x + width) - 2)
+              );
+              const ringX = x - padX;
+              const ringW = width + padX * 2;
+              const ringY = Math.max(2, y - PADDING);
+              const ringH = Math.min(containerHeight - ringY - 2, height + PADDING * 2);
+
+              setCachedRects((prev) => ({
+                ...prev,
+                [key]: { x: ringX, y: ringY, width: ringW, height: ringH },
+              }));
+            }
+          );
         }
-        const applyRect = (rx: number, ry: number) => {
-          const x = tx - rx;
-          const y = ty - ry;
-          const padX = Math.min(PADDING, Math.max(2, x - 2), Math.max(2, windowWidth - (x + width) - 2));
-          const ringX = x - padX;
-          const ringW = width + padX * 2;
-          const ringY = Math.max(2, y - PADDING);
-          const ringH = Math.min(windowHeight - ringY - 2, height + PADDING * 2);
-          setRect({
-            x: ringX,
-            y: ringY,
-            width: ringW,
-            height: ringH,
-          });
-        };
+      });
+    };
 
-        // Measure the Modal's own root view in window coordinates so Android status bar /
-        // translucent offsets cancel out automatically.
-        if (rootRef.current && typeof rootRef.current.measureInWindow === 'function') {
-          rootRef.current.measureInWindow((rx: number, ry: number) => {
-            applyRect(rx, ry);
-          });
-        } else {
-          applyRect(0, 0);
-        }
+    if (rootRef.current && typeof rootRef.current.measureInWindow === 'function') {
+      rootRef.current.measureInWindow((rx: number, ry: number) => {
+        measureWithOffset(rx, ry);
       });
     } else {
-      setRect(null);
+      measureWithOffset(0, 0);
     }
-  }, [currentStep.key, targets, windowHeight, windowWidth]);
+  }, [insets.top, targets, containerHeight, containerWidth]);
 
-  useEffect(() => {
-    if (!visible) return;
-
-    onStepFocus?.(currentStep.key);
-    cardFade.setValue(0);
-    cardSlide.setValue(10);
-
-    const timer1 = setTimeout(() => {
-      requestAnimationFrame(() => {
-        measureCurrentTarget();
-      });
-      Animated.parallel([
-        Animated.timing(cardFade, {
-          toValue: 1,
-          duration: 240,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(cardSlide, {
-          toValue: 0,
-          duration: 240,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }, 110);
-
-    // Secondary re-measure after tab transition settles on slower devices
-    const timer2 = setTimeout(() => {
-      measureCurrentTarget();
-    }, 280);
-
-    return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-    };
-  }, [visible, stepIndex, currentStep.key, measureCurrentTarget, onStepFocus, cardFade, cardSlide]);
-
-  // Re-measure whenever screen dimensions change (rotation, split-screen)
   useEffect(() => {
     if (!visible) return;
     const tid = setTimeout(() => {
-      requestAnimationFrame(() => measureCurrentTarget());
-    }, 80);
+      requestAnimationFrame(() => measureAllTargetsOnce());
+    }, 140);
     return () => clearTimeout(tid);
-  }, [windowWidth, windowHeight, visible, measureCurrentTarget]);
+  }, [visible, containerWidth, containerHeight, measureAllTargetsOnce]);
+
+  // Focus active tab and animate cutout smoothly when step changes
+  useEffect(() => {
+    if (!visible) return;
+    onStepFocus?.(currentStep.key);
+  }, [visible, stepIndex, currentStep.key, onStepFocus]);
+
+  useEffect(() => {
+    if (!rect) return;
+    spotX.value = withSpring(rect.x, { damping: 20, stiffness: 220 });
+    spotY.value = withSpring(rect.y, { damping: 20, stiffness: 220 });
+    spotW.value = withSpring(rect.width, { damping: 20, stiffness: 220 });
+    spotH.value = withSpring(rect.height, { damping: 20, stiffness: 220 });
+  }, [rect, spotH, spotW, spotX, spotY]);
+
+  const animatedMaskProps = useAnimatedProps(() => ({
+    x: spotX.value,
+    y: spotY.value,
+    width: spotW.value,
+    height: spotH.value,
+  }));
+
+  const animatedRingStyle = useAnimatedStyle(() => ({
+    top: spotY.value,
+    left: spotX.value,
+    width: spotW.value,
+    height: spotH.value,
+    transform: [{ scale: pulseScale.value }],
+  }));
 
   if (!visible) return null;
 
@@ -233,218 +272,198 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
     }
   };
 
-  const ringScale = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.04],
-  });
-
-  const isTargetInLowerHalf = rect ? rect.y > windowHeight * 0.5 : false;
+  const isTargetInLowerHalf = rect ? rect.y > containerHeight * 0.5 : true;
   const tooltipPositionStyle = rect
     ? isTargetInLowerHalf
-      ? { bottom: Math.max(insets.bottom + 16, windowHeight - rect.y + 14) }
-      : { top: Math.min(windowHeight - 250 - insets.bottom, Math.max(insets.top + 12, rect.y + rect.height + 14)) }
-    : { top: Math.max(insets.top + 20, windowHeight * 0.32) };
+      ? { bottom: Math.max(insets.bottom + 16, containerHeight - rect.y + 14) }
+      : {
+          top: Math.min(
+            containerHeight - 250 - insets.bottom,
+            Math.max(insets.top + 12, rect.y + rect.height + 14)
+          ),
+        }
+    : { bottom: Math.max(insets.bottom + 96, 110) };
 
   const sideMargin = isSmallPhone ? 24 : 32;
-  const cardMaxWidth = Math.min(420, windowWidth - 32); // always at least 16px each side
-  const cardLeftEdge = (windowWidth - cardMaxWidth) / 2;
-  const targetCenterX = rect ? rect.x + rect.width / 2 : windowWidth / 2;
+  const cardMaxWidth = Math.min(420, containerWidth - 32);
+  const tooltipWidth = Math.min(cardMaxWidth, containerWidth - sideMargin);
+  const tooltipLeft = (containerWidth - tooltipWidth) / 2;
+  const targetCenterX = rect ? rect.x + rect.width / 2 : containerWidth / 2;
   const pointerLeftInCard = Math.max(
-    22,
-    Math.min(cardMaxWidth - 36, targetCenterX - cardLeftEdge - 7)
+    16,
+    Math.min(tooltipWidth - 28, targetCenterX - tooltipLeft - 7)
   );
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={handleSkip}
+    <View
+      ref={rootRef}
+      collapsable={false}
+      pointerEvents="box-none"
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (width > 0 && height > 0) {
+          setContainerSize((prev) =>
+            prev.width === width && prev.height === height ? prev : { width, height }
+          );
+        }
+      }}
+      style={[StyleSheet.absoluteFill, styles.root]}
     >
-      <View ref={rootRef} collapsable={false} style={styles.root}>
-        {/* 4-Panel Dimmed Cutout Backdrop */}
-        {rect ? (
-          <>
-            <View
-              style={[
-                styles.mask,
-                { top: 0, left: 0, right: 0, height: rect.y },
-              ]}
-            />
-            <View
-              style={[
-                styles.mask,
-                {
-                  top: rect.y + rect.height,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                },
-              ]}
-            />
-            <View
-              style={[
-                styles.mask,
-                {
-                  top: rect.y,
-                  left: 0,
-                  width: rect.x,
-                  height: rect.height,
-                },
-              ]}
-            />
-            <View
-              style={[
-                styles.mask,
-                {
-                  top: rect.y,
-                  left: rect.x + rect.width,
-                  right: 0,
-                  height: rect.height,
-                },
-              ]}
-            />
+      {/* SVG Mask Dimmed Backdrop with Rounded Cutout (no corner bleed) */}
+      <View pointerEvents="auto" style={StyleSheet.absoluteFill}>
+        <Svg width={containerWidth} height={containerHeight}>
+          <Defs>
+            <Mask id="spotlight-mask">
+              <Rect x="0" y="0" width={containerWidth} height={containerHeight} fill="white" />
+              {rect && (
+                <AnimatedRect
+                  animatedProps={animatedMaskProps}
+                  rx={CUTOUT_RADIUS}
+                  ry={CUTOUT_RADIUS}
+                  fill="black"
+                />
+              )}
+            </Mask>
+          </Defs>
+          <Rect
+            x="0"
+            y="0"
+            width={containerWidth}
+            height={containerHeight}
+            fill={OVERLAY_COLOR}
+            mask="url(#spotlight-mask)"
+          />
+        </Svg>
+      </View>
 
-            {/* Pulsing Terracotta Spotlight Ring */}
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.highlightRing,
-                {
-                  top: rect.y,
-                  left: rect.x,
-                  width: rect.width,
-                  height: rect.height,
-                  transform: [{ scale: ringScale }],
-                },
-              ]}
-            />
-          </>
-        ) : (
-          <View style={[styles.mask, StyleSheet.absoluteFill]} />
-        )}
+      {/* Pulsing Terracotta Spotlight Ring */}
+      {rect && (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.highlightRing, animatedRingStyle]}
+        />
+      )}
 
-        {/* Centered & Responsive Floating Coach-Mark Tooltip Card */}
-        <View pointerEvents="box-none" style={[styles.tooltipWrapper, { left: sideMargin / 2, right: sideMargin / 2 }, tooltipPositionStyle]}>
-          <Animated.View
+      {/* Centered & Responsive Floating Coach-Mark Tooltip Card */}
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.tooltipWrapper,
+          { left: sideMargin / 2, right: sideMargin / 2 },
+          tooltipPositionStyle,
+        ]}
+      >
+        <Animated.View
+          key={currentStep.key}
+          entering={FadeIn.duration(200)}
+          exiting={FadeOut.duration(140)}
+          style={[
+            styles.tooltipCard,
+            {
+              maxWidth: cardMaxWidth,
+              padding: isSmallPhone ? 14 : 18,
+            },
+          ]}
+        >
+          <View style={styles.tooltipHeader}>
+            <View style={styles.badgePill}>
+              <Text style={styles.badgeText}>{currentStep.badge}</Text>
+            </View>
+            <TouchableOpacity
+              onPress={handleSkip}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Text style={styles.skipLabel}>Skip Tour</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.titleRow}>
+            <Text style={[styles.stepEmoji, isSmallPhone && { fontSize: 19 }]}>
+              {currentStep.emoji}
+            </Text>
+            <Text style={[styles.title, isSmallPhone && { fontSize: 17 }]}>
+              {currentStep.title}
+            </Text>
+          </View>
+
+          <Text
             style={[
-              styles.tooltipCard,
-              {
-                maxWidth: cardMaxWidth,
-                padding: isSmallPhone ? 14 : 18,
-                opacity: cardFade,
-                transform: [{ translateY: cardSlide }],
-              },
+              styles.description,
+              isSmallPhone && { fontSize: 13, lineHeight: 19, marginBottom: 12 },
             ]}
           >
-            <View style={styles.tooltipHeader}>
-              <View style={styles.badgePill}>
-                <Text style={styles.badgeText}>{currentStep.badge}</Text>
-              </View>
-              <TouchableOpacity onPress={handleSkip} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Text style={styles.skipLabel}>Skip Tour</Text>
+            {currentStep.description}
+          </Text>
+
+          <View style={styles.footerRow}>
+            <View style={styles.dotsRow}>
+              {TOUR_STEPS.map((s, idx) => (
+                <View
+                  key={s.key}
+                  style={[styles.dot, idx === stepIndex && styles.dotActive]}
+                />
+              ))}
+            </View>
+
+            <View style={styles.btnGroup}>
+              {stepIndex > 0 && (
+                <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
+                  <Text style={styles.backBtnText}>Back</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={handleNext}
+                style={styles.nextBtn}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.nextBtnText}>
+                  {stepIndex === TOUR_STEPS.length - 1 ? 'Start Cooking!' : 'Next →'}
+                </Text>
               </TouchableOpacity>
             </View>
+          </View>
 
-            <View style={styles.titleRow}>
-              <Text style={[styles.stepEmoji, isSmallPhone && { fontSize: 19 }]}>{currentStep.emoji}</Text>
-              <Text style={[styles.title, isSmallPhone && { fontSize: 17 }]}>{currentStep.title}</Text>
-            </View>
-
-            <Text style={[styles.description, isSmallPhone && { fontSize: 13, lineHeight: 19, marginBottom: 12 }]}>
-              {currentStep.description}
-            </Text>
-
-            <View style={styles.footerRow}>
-              <View style={styles.dotsRow}>
-                {TOUR_STEPS.map((s, idx) => (
-                  <View
-                    key={s.key}
-                    style={[
-                      styles.dot,
-                      idx === stepIndex && styles.dotActive,
-                    ]}
-                  />
-                ))}
-              </View>
-
-              <View style={styles.btnGroup}>
-                {stepIndex > 0 && (
-                  <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-                    <Text style={styles.backBtnText}>Back</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  onPress={handleNext}
-                  style={styles.nextBtn}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.nextBtnText}>
-                    {stepIndex === TOUR_STEPS.length - 1 ? 'Start Cooking!' : 'Next →'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Downward pointer aligned to the highlighted navigation tab */}
-            {rect && isTargetInLowerHalf && (
-              <View
-                pointerEvents="none"
-                style={[styles.pointerDown, { left: pointerLeftInCard }]}
-              />
-            )}
-          </Animated.View>
-        </View>
+          {rect && isTargetInLowerHalf && (
+            <View
+              pointerEvents="none"
+              style={[styles.pointerDown, { left: pointerLeftInCard }]}
+            />
+          )}
+        </Animated.View>
       </View>
-    </Modal>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   root: {
-    flex: 1,
-  },
-  mask: {
-    position: 'absolute',
-    backgroundColor: OVERLAY_COLOR,
+    zIndex: 9999,
+    elevation: 9999,
+    overflow: 'hidden',
   },
   highlightRing: {
     position: 'absolute',
-    borderRadius: 16,
+    borderRadius: CUTOUT_RADIUS,
     borderWidth: 2.5,
-    borderColor: '#D95D39',
+    borderColor: '#F2A65A',
     backgroundColor: 'transparent',
   },
   tooltipWrapper: {
     position: 'absolute',
-    left: 16,
-    right: 16,
     alignItems: 'center',
   },
   tooltipCard: {
     width: '100%',
     backgroundColor: '#FFFDF8',
-    borderRadius: 22,
+    borderRadius: 20,
     padding: 18,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: '#EFE4D6',
-    shadowColor: '#000000',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.25,
-    shadowRadius: 18,
-    elevation: 10,
-  },
-  pointerDown: {
-    position: 'absolute',
-    bottom: -8,
-    width: 14,
-    height: 14,
-    backgroundColor: '#FFFDF8',
-    borderRightWidth: 1.5,
-    borderBottomWidth: 1.5,
-    borderColor: '#EFE4D6',
-    transform: [{ rotate: '45deg' }],
+    shadowRadius: 20,
+    elevation: 14,
   },
   tooltipHeader: {
     flexDirection: 'row',
@@ -453,48 +472,47 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   badgePill: {
-    backgroundColor: '#FFF0E8',
+    backgroundColor: '#FCEEE6',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
   badgeText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.7,
     color: '#D95D39',
+    letterSpacing: 0.6,
   },
   skipLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     color: '#6E5849',
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
     gap: 8,
+    marginBottom: 6,
   },
   stepEmoji: {
     fontSize: 22,
   },
   title: {
     fontSize: 19,
-    fontWeight: '900',
+    fontWeight: '800',
     color: '#2B1E16',
+    flex: 1,
   },
   description: {
     fontSize: 14,
     lineHeight: 20,
-    color: '#5C473A',
+    color: '#5C483B',
     marginBottom: 16,
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 10,
   },
   dotsRow: {
     flexDirection: 'row',
@@ -504,8 +522,8 @@ const styles = StyleSheet.create({
   dot: {
     width: 7,
     height: 7,
-    borderRadius: 999,
-    backgroundColor: '#E4D5C5',
+    borderRadius: 4,
+    backgroundColor: '#E5D8C8',
   },
   dotActive: {
     width: 18,
@@ -517,29 +535,36 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   backBtn: {
-    paddingVertical: 9,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: '#FFF6EC',
-    borderWidth: 1,
-    borderColor: '#EFE4D6',
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: '#F3EAE0',
   },
   backBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2B1E16',
+    color: '#5C483B',
   },
   nextBtn: {
-    paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
     backgroundColor: '#D95D39',
   },
   nextBtnText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
+  pointerDown: {
+    position: 'absolute',
+    bottom: -7,
+    width: 14,
+    height: 14,
+    backgroundColor: '#FFFDF8',
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#EFE4D6',
+    transform: [{ rotate: '45deg' }],
+  },
 });
-
-export default SpotlightTour;

@@ -1,7 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Recipe, PantryCategory, PantryItem, CookingLogEntry, BasicsGuide } from '../types';
+import {
+  Recipe,
+  PantryCategory,
+  PantryItem,
+  CookingLogEntry,
+  BasicsGuide,
+  MealPlanEntry,
+  MealSlot,
+} from '../types';
 
 // Bundled offline datasets
 // @ts-ignore - json imports are supported
@@ -17,6 +25,9 @@ const STORAGE_KEYS = {
   CUSTOM_RECIPES: 'ulammate_custom_recipes_v1',
   USER_NAME: 'ulammate_user_name_v1',
   SCHEMA_VERSION: 'ulammate_schema_v1',
+  MEAL_PLANS: 'ulammate_meal_plans_v1',
+  PALENGKE_CHECKLIST: 'ulammate_palengke_checklist_v1',
+  ONBOARDING_PREFS: 'ulammate_onboarding_prefs_v1',
 };
 
 // Common pantry staples default selected for convenient onboarding
@@ -32,128 +43,154 @@ export const DEFAULT_PANTRY_STAPLES = [
 
 let sqliteDb: any = null;
 let isInitialized = false;
+let initPromise: Promise<void> | null = null;
 
 /**
- * Initializes database.
- * On native, uses expo-sqlite with versioned migrations and seeds 15 recipes.
+ * Initializes database asynchronously.
+ * On native, uses expo-sqlite async APIs with versioned migrations, indexes, and seeds recipes.
  * On web, falls back cleanly to AsyncStorage + in-memory store for 100% reliability.
  */
 export async function initDatabase(): Promise<void> {
   if (isInitialized) return;
+  if (initPromise) return initPromise;
 
-  if (Platform.OS !== 'web') {
-    try {
-      // Dynamic import to prevent bundler errors on web
-      const SQLite = await import('expo-sqlite');
-      sqliteDb = SQLite.openDatabaseSync('ulammate.db');
+  initPromise = (async () => {
+    if (Platform.OS !== 'web') {
+      try {
+        // Dynamic import to prevent bundler errors on web
+        const SQLite = await import('expo-sqlite');
+        sqliteDb = await SQLite.openDatabaseAsync('ulammate.db');
 
-      // Create tables
-      sqliteDb.execSync(`
-        CREATE TABLE IF NOT EXISTS system_meta (
-          key TEXT PRIMARY KEY,
-          value TEXT
-        );
+        // Create tables and indexes
+        await sqliteDb.execAsync(`
+          CREATE TABLE IF NOT EXISTS system_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT
+          );
 
-        CREATE TABLE IF NOT EXISTS recipes (
-          id TEXT PRIMARY KEY,
-          title TEXT,
-          subtitle TEXT,
-          category TEXT,
-          budgetTier TEXT,
-          estimatedCostPhp INTEGER,
-          prepTimeMins INTEGER,
-          cookTimeMins INTEGER,
-          totalTimeMins INTEGER,
-          timeBucket TEXT,
-          skillLevel TEXT,
-          servings INTEGER,
-          accentColor TEXT,
-          iconName TEXT,
-          whyItFits TEXT,
-          dataJson TEXT
-        );
+          CREATE TABLE IF NOT EXISTS recipes (
+            id TEXT PRIMARY KEY,
+            title TEXT,
+            subtitle TEXT,
+            category TEXT,
+            budgetTier TEXT,
+            estimatedCostPhp INTEGER,
+            prepTimeMins INTEGER,
+            cookTimeMins INTEGER,
+            totalTimeMins INTEGER,
+            timeBucket TEXT,
+            skillLevel TEXT,
+            servings INTEGER,
+            accentColor TEXT,
+            iconName TEXT,
+            whyItFits TEXT,
+            dataJson TEXT
+          );
 
-        CREATE TABLE IF NOT EXISTS bookmarks (
-          recipeId TEXT PRIMARY KEY,
-          bookmarkedAt TEXT
-        );
+          CREATE INDEX IF NOT EXISTS idx_recipes_category ON recipes (category);
+          CREATE INDEX IF NOT EXISTS idx_recipes_prep_time ON recipes (prepTimeMins);
+          CREATE INDEX IF NOT EXISTS idx_recipes_estimated_cost ON recipes (estimatedCostPhp);
 
-        CREATE TABLE IF NOT EXISTS cooking_history (
-          id TEXT PRIMARY KEY,
-          recipeId TEXT,
-          recipeTitle TEXT,
-          cookedAt TEXT,
-          notes TEXT
-        );
+          CREATE TABLE IF NOT EXISTS bookmarks (
+            recipeId TEXT PRIMARY KEY,
+            bookmarkedAt TEXT
+          );
 
-        CREATE TABLE IF NOT EXISTS pantry_user_items (
-          itemId TEXT PRIMARY KEY,
-          addedAt TEXT
-        );
-      `);
+          CREATE TABLE IF NOT EXISTS cooking_history (
+            id TEXT PRIMARY KEY,
+            recipeId TEXT,
+            recipeTitle TEXT,
+            cookedAt TEXT,
+            notes TEXT
+          );
 
-      // Versioned migration and seed check
-      const versionRow = sqliteDb.getFirstSync(
-        'SELECT value FROM system_meta WHERE key = ?',
-        ['schema_version']
-      ) as { value: string } | null;
+          CREATE TABLE IF NOT EXISTS pantry_user_items (
+            itemId TEXT PRIMARY KEY,
+            addedAt TEXT
+          );
 
-      if (!versionRow || versionRow.value !== '2.1') {
-        const recipes: Recipe[] = recipesData.recipes as unknown as Recipe[];
-        const insertStmt = sqliteDb.prepareSync(`
-          INSERT OR REPLACE INTO recipes (
-            id, title, subtitle, category, budgetTier, estimatedCostPhp,
-            prepTimeMins, cookTimeMins, totalTimeMins, timeBucket, skillLevel,
-            servings, accentColor, iconName, whyItFits, dataJson
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          CREATE TABLE IF NOT EXISTS meal_plans (
+            day_index INTEGER NOT NULL,
+            meal_slot TEXT NOT NULL,
+            recipe_id TEXT NOT NULL,
+            PRIMARY KEY (day_index, meal_slot)
+          );
+
+          CREATE TABLE IF NOT EXISTS palengke_checklist (
+            item_key TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            amount TEXT,
+            category TEXT NOT NULL,
+            estimated_cost_php INTEGER DEFAULT 0,
+            is_checked INTEGER DEFAULT 0
+          );
         `);
 
-        for (const r of recipes) {
-          insertStmt.executeSync([
-            r.id,
-            r.title,
-            r.subtitle,
-            r.category,
-            r.budgetTier,
-            r.estimatedCostPhp,
-            r.prepTimeMins,
-            r.cookTimeMins,
-            r.totalTimeMins,
-            r.timeBucket,
-            r.skillLevel,
-            r.servings,
-            r.accentColor,
-            r.iconName,
-            r.whyItFits,
-            JSON.stringify(r),
-          ]);
-        }
-        insertStmt.finalizeSync();
+        // Versioned migration and seed check
+        const versionRow = (await sqliteDb.getFirstAsync(
+          'SELECT value FROM system_meta WHERE key = ?',
+          ['schema_version']
+        )) as { value: string } | null;
 
-        sqliteDb.runSync(
-          'INSERT OR REPLACE INTO system_meta (key, value) VALUES (?, ?)',
-          ['schema_version', '2.1']
+        if (!versionRow || versionRow.value !== '2.2') {
+          const recipes: Recipe[] = recipesData.recipes as unknown as Recipe[];
+          await sqliteDb.withTransactionAsync(async () => {
+            for (const r of recipes) {
+              await sqliteDb.runAsync(
+                `INSERT OR REPLACE INTO recipes (
+                  id, title, subtitle, category, budgetTier, estimatedCostPhp,
+                  prepTimeMins, cookTimeMins, totalTimeMins, timeBucket, skillLevel,
+                  servings, accentColor, iconName, whyItFits, dataJson
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                  r.id,
+                  r.title,
+                  r.subtitle,
+                  r.category,
+                  r.budgetTier,
+                  r.estimatedCostPhp,
+                  r.prepTimeMins,
+                  r.cookTimeMins,
+                  r.totalTimeMins,
+                  r.timeBucket,
+                  r.skillLevel,
+                  r.servings,
+                  r.accentColor,
+                  r.iconName,
+                  r.whyItFits,
+                  JSON.stringify(r),
+                ]
+              );
+            }
+
+            await sqliteDb.runAsync(
+              'INSERT OR REPLACE INTO system_meta (key, value) VALUES (?, ?)',
+              ['schema_version', '2.2']
+            );
+          });
+        }
+      } catch (err) {
+        console.warn('Native SQLite init encountered an issue, continuing with fallback:', err);
+      }
+    }
+
+    // Ensure default pantry items exist in AsyncStorage on initial run
+    try {
+      const existingPantry = await AsyncStorage.getItem(STORAGE_KEYS.PANTRY_ITEMS);
+      if (!existingPantry) {
+        await AsyncStorage.setItem(
+          STORAGE_KEYS.PANTRY_ITEMS,
+          JSON.stringify(DEFAULT_PANTRY_STAPLES)
         );
       }
-    } catch (err) {
-      console.warn('Native SQLite init encountered an issue, continuing with fallback:', err);
+    } catch {
+      // ignore
     }
-  }
 
-  // Ensure default pantry items exist in AsyncStorage on initial run
-  try {
-    const existingPantry = await AsyncStorage.getItem(STORAGE_KEYS.PANTRY_ITEMS);
-    if (!existingPantry) {
-      await AsyncStorage.setItem(
-        STORAGE_KEYS.PANTRY_ITEMS,
-        JSON.stringify(DEFAULT_PANTRY_STAPLES)
-      );
-    }
-  } catch (e) {
-    // ignore
-  }
+    isInitialized = true;
+  })();
 
-  isInitialized = true;
+  return initPromise;
 }
 
 /**
@@ -254,7 +291,9 @@ export async function getAllRecipes(): Promise<Recipe[]> {
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      const rows = sqliteDb.getAllSync('SELECT dataJson FROM recipes') as { dataJson: string }[];
+      const rows = (await sqliteDb.getAllAsync('SELECT dataJson FROM recipes')) as {
+        dataJson: string;
+      }[];
       if (rows && rows.length > 0) {
         const builtIn = rows.map((r) => JSON.parse(r.dataJson) as Recipe);
         return [...custom, ...builtIn];
@@ -278,10 +317,10 @@ export async function getRecipeById(id: string): Promise<Recipe | null> {
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      const row = sqliteDb.getFirstSync(
+      const row = (await sqliteDb.getFirstAsync(
         'SELECT dataJson FROM recipes WHERE id = ?',
         [id]
-      ) as { dataJson: string } | null;
+      )) as { dataJson: string } | null;
       if (row) {
         return JSON.parse(row.dataJson);
       }
@@ -352,7 +391,9 @@ export async function getBookmarkedRecipeIds(): Promise<string[]> {
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      const rows = sqliteDb.getAllSync('SELECT recipeId FROM bookmarks') as { recipeId: string }[];
+      const rows = (await sqliteDb.getAllAsync(
+        'SELECT recipeId FROM bookmarks'
+      )) as { recipeId: string }[];
       return rows.map((r) => r.recipeId);
     } catch (e) {
       console.warn('SQLite bookmarks error:', e);
@@ -376,9 +417,9 @@ export async function toggleBookmark(recipeId: string): Promise<boolean> {
   if (sqliteDb && Platform.OS !== 'web') {
     try {
       if (exists) {
-        sqliteDb.runSync('DELETE FROM bookmarks WHERE recipeId = ?', [recipeId]);
+        await sqliteDb.runAsync('DELETE FROM bookmarks WHERE recipeId = ?', [recipeId]);
       } else {
-        sqliteDb.runSync(
+        await sqliteDb.runAsync(
           'INSERT OR REPLACE INTO bookmarks (recipeId, bookmarkedAt) VALUES (?, ?)',
           [recipeId, new Date().toISOString()]
         );
@@ -399,16 +440,36 @@ export async function isRecipeBookmarked(recipeId: string): Promise<boolean> {
 }
 
 /**
- * Cooking history
+ * Cooking history with real-time subscription
  */
+type CookingHistoryListener = (entries: CookingLogEntry[]) => void;
+const cookingHistoryListeners = new Set<CookingHistoryListener>();
+
+export function subscribeCookingHistory(listener: CookingHistoryListener): () => void {
+  cookingHistoryListeners.add(listener);
+  return () => {
+    cookingHistoryListeners.delete(listener);
+  };
+}
+
+function notifyCookingHistoryListeners(entries: CookingLogEntry[]) {
+  cookingHistoryListeners.forEach((listener) => {
+    try {
+      listener(entries);
+    } catch (e) {
+      console.warn('Error in cooking history listener:', e);
+    }
+  });
+}
+
 export async function getCookingHistory(): Promise<CookingLogEntry[]> {
   await initDatabase();
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      const rows = sqliteDb.getAllSync(
+      const rows = (await sqliteDb.getAllAsync(
         'SELECT id, recipeId, recipeTitle, cookedAt, notes FROM cooking_history ORDER BY cookedAt DESC'
-      ) as CookingLogEntry[];
+      )) as CookingLogEntry[];
       return rows;
     } catch (e) {
       console.warn('SQLite cooking history error:', e);
@@ -439,7 +500,7 @@ export async function recordCookingLog(
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      sqliteDb.runSync(
+      await sqliteDb.runAsync(
         'INSERT INTO cooking_history (id, recipeId, recipeTitle, cookedAt, notes) VALUES (?, ?, ?, ?, ?)',
         [entry.id, entry.recipeId, entry.recipeTitle, entry.cookedAt, entry.notes || '']
       );
@@ -449,8 +510,9 @@ export async function recordCookingLog(
   }
 
   const existing = await getCookingHistory();
-  const updated = [entry, ...existing.slice(0, 49)];
+  const updated = [entry, ...existing.filter((e) => e.id !== entry.id).slice(0, 49)];
   await AsyncStorage.setItem(STORAGE_KEYS.COOKING_HISTORY, JSON.stringify(updated));
+  notifyCookingHistoryListeners(updated);
 }
 
 export async function clearCookingHistory(): Promise<void> {
@@ -458,13 +520,14 @@ export async function clearCookingHistory(): Promise<void> {
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      sqliteDb.runSync('DELETE FROM cooking_history');
+      await sqliteDb.runAsync('DELETE FROM cooking_history');
     } catch (e) {
       console.warn('SQLite clear cooking history error:', e);
     }
   }
 
   await AsyncStorage.setItem(STORAGE_KEYS.COOKING_HISTORY, JSON.stringify([]));
+  notifyCookingHistoryListeners([]);
 }
 
 /**
@@ -475,10 +538,10 @@ export async function getUserName(): Promise<string | null> {
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      const row = sqliteDb.getFirstSync(
+      const row = (await sqliteDb.getFirstAsync(
         'SELECT value FROM system_meta WHERE key = ?',
         ['user_name']
-      ) as { value: string } | null;
+      )) as { value: string } | null;
       if (row && row.value) {
         return row.value;
       }
@@ -501,7 +564,7 @@ export async function saveUserName(name: string): Promise<void> {
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      sqliteDb.runSync(
+      await sqliteDb.runAsync(
         'INSERT OR REPLACE INTO system_meta (key, value) VALUES (?, ?)',
         ['user_name', trimmed]
       );
@@ -540,7 +603,9 @@ export async function getUserPantryItemIds(): Promise<string[]> {
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      const rows = sqliteDb.getAllSync('SELECT itemId FROM pantry_user_items') as { itemId: string }[];
+      const rows = (await sqliteDb.getAllAsync(
+        'SELECT itemId FROM pantry_user_items'
+      )) as { itemId: string }[];
       if (rows && rows.length > 0) {
         return rows.map((r) => r.itemId);
       }
@@ -562,19 +627,213 @@ export async function saveUserPantryItemIds(itemIds: string[]): Promise<void> {
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {
-      sqliteDb.runSync('DELETE FROM pantry_user_items');
-      const stmt = sqliteDb.prepareSync('INSERT INTO pantry_user_items (itemId, addedAt) VALUES (?, ?)');
       const now = new Date().toISOString();
-      for (const id of itemIds) {
-        stmt.executeSync([id, now]);
-      }
-      stmt.finalizeSync();
+      await sqliteDb.withTransactionAsync(async () => {
+        await sqliteDb.runAsync('DELETE FROM pantry_user_items');
+        for (const id of itemIds) {
+          await sqliteDb.runAsync(
+            'INSERT INTO pantry_user_items (itemId, addedAt) VALUES (?, ?)',
+            [id, now]
+          );
+        }
+      });
     } catch (e) {
       console.warn('SQLite save pantry error:', e);
     }
   }
 
   await AsyncStorage.setItem(STORAGE_KEYS.PANTRY_ITEMS, JSON.stringify(itemIds));
+}
+
+/**
+ * Weekly Meal & Baon Planner (meal_plans)
+ */
+export async function getMealPlans(): Promise<MealPlanEntry[]> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      const rows = (await sqliteDb.getAllAsync(
+        'SELECT day_index as dayIndex, meal_slot as mealSlot, recipe_id as recipeId FROM meal_plans'
+      )) as MealPlanEntry[];
+      return rows;
+    } catch (e) {
+      console.warn('SQLite getMealPlans error:', e);
+    }
+  }
+
+  try {
+    const json = await AsyncStorage.getItem(STORAGE_KEYS.MEAL_PLANS);
+    return json ? (JSON.parse(json) as MealPlanEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function setMealPlanSlot(
+  dayIndex: number,
+  mealSlot: MealSlot,
+  recipeId: string | null
+): Promise<void> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      if (!recipeId) {
+        await sqliteDb.runAsync(
+          'DELETE FROM meal_plans WHERE day_index = ? AND meal_slot = ?',
+          [dayIndex, mealSlot]
+        );
+      } else {
+        await sqliteDb.runAsync(
+          'INSERT OR REPLACE INTO meal_plans (day_index, meal_slot, recipe_id) VALUES (?, ?, ?)',
+          [dayIndex, mealSlot, recipeId]
+        );
+      }
+    } catch (e) {
+      console.warn('SQLite setMealPlanSlot error:', e);
+    }
+  }
+
+  const current = await getMealPlans();
+  const filtered = current.filter(
+    (entry) => !(entry.dayIndex === dayIndex && entry.mealSlot === mealSlot)
+  );
+  const next = recipeId
+    ? [...filtered, { dayIndex, mealSlot, recipeId }]
+    : filtered;
+  await AsyncStorage.setItem(STORAGE_KEYS.MEAL_PLANS, JSON.stringify(next));
+}
+
+export async function saveAllMealPlans(entries: MealPlanEntry[]): Promise<void> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.withTransactionAsync(async () => {
+        await sqliteDb.runAsync('DELETE FROM meal_plans');
+        for (const entry of entries) {
+          await sqliteDb.runAsync(
+            'INSERT OR REPLACE INTO meal_plans (day_index, meal_slot, recipe_id) VALUES (?, ?, ?)',
+            [entry.dayIndex, entry.mealSlot, entry.recipeId]
+          );
+        }
+      });
+    } catch (e) {
+      console.warn('SQLite saveAllMealPlans error:', e);
+    }
+  }
+
+  await AsyncStorage.setItem(STORAGE_KEYS.MEAL_PLANS, JSON.stringify(entries));
+}
+
+export async function clearMealPlans(): Promise<void> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.runAsync('DELETE FROM meal_plans');
+    } catch (e) {
+      console.warn('SQLite clearMealPlans error:', e);
+    }
+  }
+
+  await AsyncStorage.setItem(STORAGE_KEYS.MEAL_PLANS, JSON.stringify([]));
+}
+
+/**
+ * Palengke Checklist persistence (palengke_checklist)
+ */
+export async function getPalengkeChecklistState(): Promise<Record<string, boolean>> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      const rows = (await sqliteDb.getAllAsync(
+        'SELECT item_key as itemKey, is_checked as isChecked FROM palengke_checklist'
+      )) as { itemKey: string; isChecked: number }[];
+      const map: Record<string, boolean> = {};
+      for (const r of rows) {
+        map[r.itemKey] = Boolean(r.isChecked);
+      }
+      return map;
+    } catch (e) {
+      console.warn('SQLite getPalengkeChecklistState error:', e);
+    }
+  }
+
+  try {
+    const json = await AsyncStorage.getItem(STORAGE_KEYS.PALENGKE_CHECKLIST);
+    return json ? (JSON.parse(json) as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function setPalengkeItemChecked(
+  itemKey: string,
+  isChecked: boolean,
+  meta?: {
+    name: string;
+    amount: string;
+    category: string;
+    estimatedCostPhp: number;
+  }
+): Promise<void> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.runAsync(
+        `INSERT OR REPLACE INTO palengke_checklist (item_key, name, amount, category, estimated_cost_php, is_checked)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          itemKey,
+          meta?.name ?? itemKey,
+          meta?.amount ?? '',
+          meta?.category ?? 'Sari-Sari Staples',
+          meta?.estimatedCostPhp ?? 0,
+          isChecked ? 1 : 0,
+        ]
+      );
+    } catch (e) {
+      console.warn('SQLite setPalengkeItemChecked error:', e);
+    }
+  }
+
+  const current = await getPalengkeChecklistState();
+  current[itemKey] = isChecked;
+  await AsyncStorage.setItem(STORAGE_KEYS.PALENGKE_CHECKLIST, JSON.stringify(current));
+}
+
+export async function clearPalengkeChecklist(): Promise<void> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.runAsync('DELETE FROM palengke_checklist');
+    } catch (e) {
+      console.warn('SQLite clearPalengkeChecklist error:', e);
+    }
+  }
+
+  await AsyncStorage.setItem(STORAGE_KEYS.PALENGKE_CHECKLIST, JSON.stringify({}));
+}
+
+/**
+ * Saved Onboarding Preferences helper
+ */
+export async function getSavedOnboardingPrefs(): Promise<{
+  kusinaVibes?: string[];
+  skillLevel?: string;
+  budgetTier?: 'tipid' | 'sulit' | 'handaan';
+} | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_PREFS);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

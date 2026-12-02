@@ -31,6 +31,10 @@
                              "bundler": "metro",
                              "favicon": "./assets/favicon.png"
                          },
+                 "notification": {
+                             "icon": "./assets/images/notification-icon.png",
+                             "color": "#E05A2B"
+                         },
                  "updates": {
                                  "url": "https://u.expo.dev/5f38b3f7-36d4-4aed-9737-c208ebf408ff"
                              },
@@ -42,7 +46,7 @@
                                  [
                                      "expo-splash-screen",
                                      {
-                                         "image": "./assets/icon.png",
+                                         "image": "./assets/splash-icon.png",
                                          "imageWidth": 200,
                                          "resizeMode": "contain",
                                          "backgroundColor": "#FFFDF9"
@@ -54,8 +58,8 @@
                                  [
                                      "expo-notifications",
                                      {
-                                         "icon": "./assets/android-icon-monochrome.png",
-                                         "color": "#C8502E",
+                                         "icon": "./assets/images/notification-icon.png",
+                                         "color": "#E05A2B",
                                          "defaultChannel": "meal-reminders",
                                          "sounds": []
                                      }

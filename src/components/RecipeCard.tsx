@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated, Image } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe } from '../types';
@@ -114,7 +115,9 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
               <Image
                 source={getRecipeImage(recipe.id, recipe.imageUri)!}
                 style={styles.pantryThumb}
-                resizeMode="cover"
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                transition={150}
               />
             )}
             <Text style={styles.pantryCardTitle}>{recipe.title}</Text>
@@ -165,7 +168,9 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
               <Image
                 source={getRecipeImage(recipe.id, recipe.imageUri)!}
                 style={styles.dishImage}
-                resizeMode="cover"
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                transition={150}
               />
             ) : (
               <Ionicons

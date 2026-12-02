@@ -9,9 +9,10 @@ import {
   Modal,
   BackHandler,
   useWindowDimensions,
-  Image,
   Alert,
 } from 'react-native';
+import { Image } from 'expo-image';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -57,6 +58,22 @@ export default function RecipeDetailScreen() {
 
   // Text-to-speech state
   const [isSpeaking, setIsSpeaking] = useState(false);
+
+  // One-time contextual helpers callout (replaces old onboarding Step 9)
+  const [showHelpersCallout, setShowHelpersCallout] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem('ulammate_recipe_helpers_tip_seen_v1')
+      .then((val) => {
+        if (!val) setShowHelpersCallout(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  const dismissHelpersCallout = () => {
+    setShowHelpersCallout(false);
+    AsyncStorage.setItem('ulammate_recipe_helpers_tip_seen_v1', '1').catch(() => {});
+  };
 
   // Timer running guard for back navigation
   const [isTimerRunning, setIsTimerRunning] = useState(false);
@@ -457,17 +474,9 @@ export default function RecipeDetailScreen() {
               <Text style={styles.whyText}>{recipe.whyItFits}</Text>
             </View>
 
-            {/* Custom Dish Actions (Edit / Delete) */}
+            {/* Custom Dish Actions (Delete) */}
             {recipe.isCustom && (
               <View style={styles.customActionsRow}>
-                <TouchableOpacity
-                  onPress={() => router.push(`/(tabs)/log-dish?editId=${recipe.id}`)}
-                  style={styles.customEditBtn}
-                  activeOpacity={0.85}
-                >
-                  <Ionicons name="pencil-outline" size={15} color={Colors.primary} />
-                  <Text style={styles.customEditText}>Edit Dish & Ingredients</Text>
-                </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => {
                     const doDelete = async () => {
@@ -501,6 +510,35 @@ export default function RecipeDetailScreen() {
               </View>
             )}
           </View>
+
+          {/* One-time Kusina Helpers Callout */}
+          {showHelpersCallout && (
+            <View
+              style={{
+                marginHorizontal: 18,
+                marginBottom: 14,
+                backgroundColor: '#FFF6EC',
+                borderRadius: 14,
+                padding: 14,
+                borderWidth: 1,
+                borderColor: Colors.primarySoftBorder,
+                gap: 6,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.primaryDark }}>
+                  💡 Built-In Kusina Helpers
+                </Text>
+                <TouchableOpacity onPress={dismissHelpersCallout} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Ionicons name="close" size={18} color={Colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              <Text style={{ fontSize: 12, color: Colors.textCharcoal, lineHeight: 17 }}>
+                • <Text style={{ fontWeight: '700' }}>Instant Ingredient Substitutes:</Text> Tap any ingredient below for offline household swaps.{'\n'}
+                • <Text style={{ fontWeight: '700' }}>Hands-Free Step Timers:</Text> Tap Start Cooking to launch countdown timers on timed steps.
+              </Text>
+            </View>
+          )}
 
           {/* Serving Scaler Header */}
           <View style={styles.scalerRow}>

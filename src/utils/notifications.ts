@@ -73,6 +73,7 @@ export async function ensureAndroidNotificationChannel(): Promise<void> {
     importance: Notifications.AndroidImportance.HIGH,
     sound: 'default',
     vibrationPattern: [0, 250, 250, 250],
+    lightColor: '#E05A2B',
   });
 }
 

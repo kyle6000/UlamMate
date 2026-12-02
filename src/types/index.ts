@@ -106,3 +106,28 @@ export interface PantryMatchResult {
   missingIngredients: RecipeIngredient[];
   readyToCook: boolean;
 }
+
+export type MealSlot = 'almusal' | 'tanghalian' | 'hapunan';
+
+export interface MealPlanEntry {
+  dayIndex: number; // 0 (Mon) - 6 (Sun)
+  mealSlot: MealSlot;
+  recipeId: string;
+}
+
+export type PalengkeCategory =
+  | 'Karne'
+  | 'Isda & Seafood'
+  | 'Gulay & Prutas'
+  | 'Sari-Sari Staples';
+
+export interface PalengkeChecklistItem {
+  itemKey: string;
+  name: string;
+  amount: string;
+  category: PalengkeCategory;
+  estimatedCostPhp: number;
+  isChecked: boolean;
+  inPantry: boolean;
+  recipeCount: number;
+}

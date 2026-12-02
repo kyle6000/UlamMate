@@ -53,7 +53,10 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        animation: 'fade',
+        animation: 'none',
+        lazy: false,
+        freezeOnBlur: true,
+        sceneStyle: { backgroundColor: Colors.background },
         tabBarActiveTintColor: Colors.primary,
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarStyle: {
@@ -115,6 +118,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Kusina',
+          tabBarButton: makeSpotlightTabButton('kusina'),
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
@@ -125,14 +129,14 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="log-dish"
+        name="plano"
         options={{
-          title: 'Add Ulam',
-          tabBarButton: makeSpotlightTabButton('skills'),
+          title: 'Plano',
+          tabBarButton: makeSpotlightTabButton('plano'),
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={focused ? 'add-circle' : 'add-circle-outline'}
-              size={iconSize + 2}
+              name={focused ? 'calendar' : 'calendar-outline'}
+              size={iconSize}
               color={color as string}
             />
           ),

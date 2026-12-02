@@ -6,15 +6,16 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
-  Image,
   Animated,
   Easing,
   Modal,
   Pressable,
   useWindowDimensions,
+  InteractionManager,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Recipe, CookingLogEntry } from '../../src/types';
@@ -22,10 +23,12 @@ import {
   getAllRecipes,
   getCookingHistory,
   getUserName,
+  subscribeCookingHistory,
   useBookmarks,
 } from '../../src/db';
 import { Colors, Shadows } from '../../src/constants/theme';
 import { getRecipeImage } from '../../src/constants/recipeImages';
+import { HamburgerMenuButton, useSideNav } from '../../src/context/SideNavContext';
 import { CookingActivityChart } from '../../src/components/CookingActivityChart';
 
 type TimePeriod = 'morning' | 'afternoon' | 'evening';
@@ -75,7 +78,8 @@ function getTimeContext(date: Date = new Date()): {
   icon: keyof typeof Ionicons.glyphMap;
 } {
   const hour = date.getHours();
-  if (hour < 12) {
+  const minute = date.getMinutes();
+  if (hour < 11) {
     return {
       period: 'morning',
       greetingPrefix: 'Magandang umaga',
@@ -83,11 +87,19 @@ function getTimeContext(date: Date = new Date()): {
       icon: 'sunny-outline',
     };
   }
-  if (hour < 18) {
+  if (hour >= 11 && hour < 14) {
     return {
       period: 'afternoon',
       greetingPrefix: 'Magandang hapon',
-      periodLabel: 'Afternoon Pick · Hearty Lunch Idea',
+      periodLabel: 'Lunch Idea · Hearty Tanghalian',
+      icon: 'partly-sunny-outline',
+    };
+  }
+  if (hour < 16 || (hour === 16 && minute <= 30)) {
+    return {
+      period: 'afternoon',
+      greetingPrefix: 'Magandang hapon',
+      periodLabel: 'Merienda Pick · Early Dinner Prep',
       icon: 'partly-sunny-outline',
     };
   }
@@ -114,48 +126,7 @@ export default function KusinaDashboardScreen() {
   const [suggestedRecipe, setSuggestedRecipe] = useState<Recipe | null>(null);
   const [suggestionDismissed, setSuggestionDismissed] = useState(false);
 
-  // Hamburger Side Drawer state & animation
-  const [drawerVisible, setDrawerVisible] = useState(false);
-  const drawerSlide = useRef(new Animated.Value(280)).current;
-  const drawerBackdrop = useRef(new Animated.Value(0)).current;
-
-  const openDrawer = () => {
-    setDrawerVisible(true);
-    drawerSlide.setValue(280);
-    drawerBackdrop.setValue(0);
-    Animated.parallel([
-      Animated.timing(drawerSlide, {
-        toValue: 0,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(drawerBackdrop, {
-        toValue: 1,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
-  const closeDrawer = (onDone?: () => void) => {
-    Animated.parallel([
-      Animated.timing(drawerSlide, {
-        toValue: 280,
-        duration: 200,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(drawerBackdrop, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      setDrawerVisible(false);
-      onDone?.();
-    });
-  };
+  const { openDrawer } = useSideNav();
 
   const [timeCtx, setTimeCtx] = useState(() => getTimeContext());
   const [fadeAnim] = useState(() => new Animated.Value(0));
@@ -170,16 +141,28 @@ export default function KusinaDashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       setTimeCtx(getTimeContext());
-      Promise.all([getCookingHistory(), getAllRecipes()])
-        .then(([hist, all]) => {
-          setCookingHistory(hist);
-          setRecipes(all);
-        })
-        .catch(() => {});
+      const refresh = () => {
+        Promise.all([getCookingHistory(), getAllRecipes()])
+          .then(([hist, all]) => {
+            setCookingHistory(hist);
+            setRecipes(all);
+          })
+          .catch(() => {});
+      };
+      if (Platform.OS === 'web') {
+        refresh();
+        return undefined;
+      }
+      const task = InteractionManager.runAfterInteractions(refresh);
+      return () => task.cancel();
     }, [])
   );
 
   useEffect(() => {
+    const unsubHistory = subscribeCookingHistory((entries) => {
+      setCookingHistory(entries);
+    });
+
     Animated.timing(fadeAnim, {
       toValue: 1,
       duration: 380,
@@ -188,11 +171,13 @@ export default function KusinaDashboardScreen() {
 
     async function init() {
       try {
-        const [savedName, allRecipes] = await Promise.all([
+        const [savedName, allRecipes, hist] = await Promise.all([
           getUserName(),
           getAllRecipes(),
+          getCookingHistory(),
         ]);
         setRecipes(allRecipes);
+        setCookingHistory(hist);
 
         if (savedName && savedName.trim().length > 0) {
           setUserName(savedName.trim());
@@ -252,6 +237,9 @@ export default function KusinaDashboardScreen() {
     }
 
     init();
+    return () => {
+      unsubHistory();
+    };
   }, []);
 
   const handleDismissSuggestion = async () => {
@@ -269,7 +257,7 @@ export default function KusinaDashboardScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <View style={[styles.safeArea, { paddingTop: insets.top }]}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 88 }]}
@@ -287,19 +275,7 @@ export default function KusinaDashboardScreen() {
             </Text>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={openDrawer}
-            style={styles.aboutBtn}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityLabel="Open menu"
-          >
-            <Ionicons
-              name="menu-outline"
-              size={24}
-              color={Colors.textCharcoal}
-            />
-          </TouchableOpacity>
+          <HamburgerMenuButton />
         </Animated.View>
 
         {/* Time-Based Dish Suggestion (cached per time-of-day) */}
@@ -323,7 +299,9 @@ export default function KusinaDashboardScreen() {
                 <Image
                   source={getRecipeImage(suggestedRecipe.id, suggestedRecipe.imageUri)!}
                   style={styles.suggestionDishImage}
-                  resizeMode="cover"
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  transition={150}
                 />
               ) : (
                 <View style={styles.suggestionIconFallback}>
@@ -361,7 +339,7 @@ export default function KusinaDashboardScreen() {
         {/* Animated Cooking Activity Graph */}
         <CookingActivityChart
           history={cookingHistory}
-          onLogPress={() => router.push('/(tabs)/log-dish' as any)}
+          onLogPress={() => router.push('/(tabs)/decide' as any)}
         />
 
         {/* Quick Dashboard Shortcuts */}
@@ -397,15 +375,15 @@ export default function KusinaDashboardScreen() {
 
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => router.push('/(tabs)/log-dish' as any)}
+            onPress={() => router.push('/(tabs)/plano' as any)}
             style={[styles.dashCard, Shadows.card, isNarrow && { width: '100%' }]}
           >
             <View style={[styles.dashIconBox, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="add-circle" size={22} color="#D97706" />
+              <Ionicons name="calendar" size={22} color="#D97706" />
             </View>
-            <Text style={styles.dashCardTitle}>Add & Log Ulam</Text>
+            <Text style={styles.dashCardTitle}>Plano & Palengke</Text>
             <Text style={styles.dashCardDesc}>
-              Log your own dish, photo, and ingredients to Decide & Pantry.
+              Plan your 7-day ulam & baon and auto-generate your market list.
             </Text>
           </TouchableOpacity>
 
@@ -426,83 +404,7 @@ export default function KusinaDashboardScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
-
-      {/* Hamburger Side Navbar Drawer */}
-      <Modal
-        visible={drawerVisible}
-        transparent
-        animationType="none"
-        statusBarTranslucent
-        onRequestClose={() => closeDrawer()}
-      >
-        <View style={styles.drawerOverlay}>
-          <Animated.View style={[styles.drawerBackdrop, { opacity: drawerBackdrop }]}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={() => closeDrawer()} />
-          </Animated.View>
-
-          <Animated.View
-            style={[
-              styles.drawerPanel,
-              {
-                paddingTop: insets.top + 18,
-                paddingBottom: insets.bottom + 24,
-                transform: [{ translateX: drawerSlide }],
-              },
-            ]}
-          >
-            <View style={styles.drawerHeader}>
-              <View>
-                <Text style={styles.drawerBrand}>UlamMate</Text>
-                <Text style={styles.drawerTagline}>Kusina Menu</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => closeDrawer()}
-                style={styles.drawerCloseBtn}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons name="close" size={22} color={Colors.textCharcoal} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.drawerLinks}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={styles.drawerItem}
-                onPress={() => closeDrawer(() => router.push('/(tabs)/basics'))}
-              >
-                <View style={[styles.drawerItemIcon, { backgroundColor: '#FEF3C7' }]}>
-                  <Ionicons name="book-outline" size={20} color="#D97706" />
-                </View>
-                <View style={styles.drawerItemTextCol}>
-                  <Text style={styles.drawerItemTitle}>Kitchen Skills</Text>
-                  <Text style={styles.drawerItemSub}>Rice, gisa & heat control</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={styles.drawerItem}
-                onPress={() => closeDrawer(() => router.push('/about'))}
-              >
-                <View style={[styles.drawerItemIcon, { backgroundColor: Colors.primaryLight }]}>
-                  <Ionicons name="information-circle-outline" size={20} color={Colors.primary} />
-                </View>
-                <View style={styles.drawerItemTextCol}>
-                  <Text style={styles.drawerItemTitle}>About UlamMate</Text>
-                  <Text style={styles.drawerItemSub}>Reminders & app info</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.drawerFooter}>
-              <Text style={styles.drawerVersion}>UlamMate v1.1.0</Text>
-            </View>
-          </Animated.View>
-        </View>
-      </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

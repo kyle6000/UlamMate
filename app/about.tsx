@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '../src/constants/theme';
+import { useSideNav } from '../src/context/SideNavContext';
 import {
   disableMealNotifications,
   enableMealNotifications,
@@ -23,6 +24,7 @@ import {
 export default function AboutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { openDrawer } = useSideNav();
   const [notifsEnabled, setNotifsEnabled] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
 
@@ -86,15 +88,18 @@ export default function AboutScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header with Back Button */}
+        {/* Header with Back to Menu Button */}
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={() => {
+              router.replace('/(tabs)');
+              requestAnimationFrame(() => openDrawer());
+            }}
             style={styles.backRow}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Ionicons name="arrow-back" size={20} color={Colors.textCharcoal} />
-            <Text style={styles.backText}>Back</Text>
+            <Text style={styles.backText}>Back to Menu</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>About UlamMate</Text>
           <Text style={styles.headerSubtitle}>

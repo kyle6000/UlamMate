@@ -12,7 +12,7 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe, PantryCategory, PantryItem, RecipeIngredient } from '../../src/types';
@@ -27,6 +27,7 @@ import {
 } from '../../src/db';
 import { RecipeCard } from '../../src/components/RecipeCard';
 import { Colors, Shadows } from '../../src/constants/theme';
+import { HamburgerMenuButton } from '../../src/context/SideNavContext';
 
 type CustomCategory = 'Proteins' | 'Vegetables' | 'Aromatics & Staples';
 
@@ -404,18 +405,21 @@ export default function PantryMatchScreen() {
   }, [recipes, selectedIds, selectedProteinIds, selectedCustomItems]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <View style={[styles.safeArea, { paddingTop: insets.top }]}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 88 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>What's in My Kitchen?</Text>
-          <Text style={styles.headerSubtitle}>
-            Tap ingredients you have — we'll match ulam you can cook right now.
-          </Text>
+        <View style={[styles.header, { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerTitle}>What's in My Kitchen?</Text>
+            <Text style={styles.headerSubtitle}>
+              Tap ingredients you have — we'll match ulam you can cook right now.
+            </Text>
+          </View>
+          <HamburgerMenuButton />
         </View>
 
         {/* Search Bar & Quick Actions */}
@@ -652,7 +656,7 @@ export default function PantryMatchScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

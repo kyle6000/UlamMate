@@ -12,12 +12,13 @@ import {
   BackHandler,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { BasicsGuide } from '../../src/types';
 import { getBasicsGuides } from '../../src/db';
 import { Colors, Shadows } from '../../src/constants/theme';
+import { useSideNav } from '../../src/context/SideNavContext';
 
 if (
   Platform.OS === 'android' &&
@@ -197,9 +198,12 @@ export default function BasicsScreen() {
   const guides = getBasicsGuides();
   const [expandedIds, setExpandedIds] = useState<string[]>(['perfect-rice']);
 
+  const { openDrawer } = useSideNav();
+
   const handleBackToMenu = useCallback(() => {
-    router.replace('/(tabs)?openDrawer=1');
-  }, [router]);
+    router.replace('/(tabs)');
+    requestAnimationFrame(() => openDrawer());
+  }, [openDrawer, router]);
 
   useFocusEffect(
     useCallback(() => {
@@ -244,7 +248,7 @@ export default function BasicsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <View style={[styles.safeArea, { paddingTop: insets.top }]}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 88 }]}
@@ -285,7 +289,7 @@ export default function BasicsScreen() {
           ))}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
