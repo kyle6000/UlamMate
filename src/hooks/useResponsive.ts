@@ -1,4 +1,4 @@
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 
 const BASE_WIDTH = 375;
 const BASE_HEIGHT = 812;
@@ -9,6 +9,10 @@ export interface ResponsiveMetrics {
   isSmallPhone: boolean;
   isCompactHeight: boolean;
   isTablet: boolean;
+  isLandscape: boolean;
+  isTabletPortrait: boolean;
+  isTabletLandscape: boolean;
+  numColumns: number;
   horizontalPadding: number;
   contentMaxWidth: number;
   /**
@@ -28,9 +32,19 @@ export interface ResponsiveMetrics {
 
 export function useResponsive(): ResponsiveMetrics {
   const { width, height } = useWindowDimensions();
+  const minDim = Math.min(width, height);
   const isSmallPhone = width < 360;
   const isCompactHeight = height < 680;
-  const isTablet = width >= 768;
+  const isTablet = minDim >= 600 || width >= 768;
+  const isLandscape = width > height;
+  const isTabletPortrait = isTablet && !isLandscape;
+  const isTabletLandscape = isTablet && isLandscape;
+
+  const numColumns = isTablet
+    ? width >= 900
+      ? 3
+      : 2
+    : 1;
 
   // Horizontal scale factor clamped so layout stays sane on 360 dp and tablets
   const rawRatio = width / BASE_WIDTH;
@@ -50,9 +64,13 @@ export function useResponsive(): ResponsiveMetrics {
     isSmallPhone,
     isCompactHeight,
     isTablet,
-    horizontalPadding: isSmallPhone ? 14 : isTablet ? 28 : 20,
-    // Max 540 so content is centred and not stretched on wide tablets
-    contentMaxWidth: Math.min(width, 540),
+    isLandscape,
+    isTabletPortrait,
+    isTabletLandscape,
+    numColumns,
+    horizontalPadding: isSmallPhone ? 14 : isTablet ? 24 : 18,
+    contentMaxWidth:
+      Platform.OS === 'web' && width > 768 ? Math.min(width, 960) : width,
     scale,
     moderateScale,
     vScale: (size: number) => Math.round(size * vClamped),

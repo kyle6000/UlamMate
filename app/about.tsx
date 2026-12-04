@@ -77,7 +77,7 @@ export default function AboutScreen() {
     }
     await sendImmediateNotification(
       'UlamMate Test Reminder 🍲',
-      'Your daily Almusal, Tanghalian, Merienda, and Hapunan reminders are working!'
+      'Your daily 6:00 AM (Almusal), 12:00 PM (Tanghalian), and 6:00 PM (Hapunan) dish picks are working!'
     );
   };
 
@@ -179,7 +179,7 @@ export default function AboutScreen() {
             <View style={styles.featureTextCol}>
               <Text style={styles.featureTitle}>Daily Meal Notifications</Text>
               <Text style={styles.featureDesc}>
-                Reminders before Almusal (7:00 AM), Tanghalian (11:30 AM), Merienda (3:30 PM), and Hapunan (6:30 PM).
+                Dish-specific meal picks at 6:00 AM (Almusal), 12:00 PM (Tanghalian), and 6:00 PM (Hapunan).
               </Text>
             </View>
             <Switch

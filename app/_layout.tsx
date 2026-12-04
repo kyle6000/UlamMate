@@ -1,11 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet, Platform, InteractionManager } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  Platform,
+  InteractionManager,
+  Dimensions,
+  useWindowDimensions,
+} from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import * as Updates from 'expo-updates';
+import * as SplashScreen from 'expo-splash-screen';
+import * as Device from 'expo-device';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { initDatabase, getUserName, saveUserName } from '../src/db';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import {
@@ -25,6 +35,9 @@ import {
   configureNotificationHandler,
   ensureAndroidNotificationChannel,
 } from '../src/utils/notifications';
+import { AnimatedPalayokSplash } from '../src/components/AnimatedPalayokSplash';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const ONBOARDING_PREFS_KEY = 'ulammate_onboarding_prefs_v1';
 
@@ -32,9 +45,11 @@ function RootLayoutContent() {
   const router = useRouter();
   const spotlightTargets = useSpotlightTargets();
   const { colors, isDark, isThemeLoaded } = useTheme();
+  const { width } = useWindowDimensions();
   const [checkingName, setCheckingName] = useState(true);
   const [userName, setUserName] = useState<string | null>(null);
   const [tourVisible, setTourVisible] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
 
   useEffect(() => {
     // Configure foreground notification handler as early as possible
@@ -43,7 +58,29 @@ function RootLayoutContent() {
       ensureAndroidNotificationChannel().catch(() => {});
     }
 
+    async function configureOrientation() {
+      if (Platform.OS === 'web') return;
+      try {
+        const deviceType = await Device.getDeviceTypeAsync();
+        const win = Dimensions.get('window');
+        const isTabletDevice =
+          deviceType === Device.DeviceType.TABLET ||
+          Math.min(win.width, win.height) >= 600;
+        if (isTabletDevice) {
+          await ScreenOrientation.unlockAsync();
+        } else {
+          await ScreenOrientation.lockAsync(
+            ScreenOrientation.OrientationLock.PORTRAIT_UP
+          );
+        }
+      } catch {
+        // Ignore orientation lock failures on unsupported platforms
+      }
+    }
+
     async function bootstrap() {
+      configureOrientation();
+
       // OTA update check in production builds
       if (!__DEV__ && Platform.OS !== 'web') {
         try {
@@ -73,6 +110,14 @@ function RootLayoutContent() {
     bootstrap();
   }, []);
 
+  const handleSplashLayoutReady = useCallback(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
+  const handleSplashFinish = useCallback(() => {
+    setSplashDone(true);
+  }, []);
+
   const handleOnboardingComplete = async (preferences: OnboardingPreferences) => {
     const cleaned = preferences.userName.trim() || 'Chef';
     if (Platform.OS !== 'web') {
@@ -82,10 +127,10 @@ function RootLayoutContent() {
         // ignore
       }
     }
+    await saveUserName(cleaned).catch(() => {});
     setUserName(cleaned);
     setTourVisible(true);
     InteractionManager.runAfterInteractions(() => {
-      saveUserName(cleaned).catch(() => {});
       AsyncStorage.setItem(ONBOARDING_PREFS_KEY, JSON.stringify(preferences)).catch(() => {});
     });
   };
@@ -114,11 +159,25 @@ function RootLayoutContent() {
     router.navigate('/(tabs)' as any);
   }, [router]);
 
+  const isWebDesktopCentered = Platform.OS === 'web' && width > 768;
+  const appReady = !checkingName && isThemeLoaded;
+
   return (
-    <View style={[styles.outerContainer, { backgroundColor: colors.webOuterBg }]}>
+    <View
+      style={[
+        styles.outerContainer,
+        { backgroundColor: isWebDesktopCentered ? colors.webOuterBg : colors.background },
+      ]}
+    >
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <View style={[styles.appContainer, { backgroundColor: colors.background }]}>
-        {checkingName || !isThemeLoaded ? (
+      <View
+        style={[
+          styles.appContainer,
+          { backgroundColor: colors.background },
+          isWebDesktopCentered && styles.webDesktopFrame,
+        ]}
+      >
+        {!appReady ? (
           <View style={[styles.loadingScreen, { backgroundColor: colors.background }]} />
         ) : !userName ? (
           <OnboardingFlow
@@ -166,6 +225,14 @@ function RootLayoutContent() {
           </>
         )}
       </View>
+
+      {!splashDone && (
+        <AnimatedPalayokSplash
+          isReady={appReady}
+          onLayoutReady={handleSplashLayoutReady}
+          onFinish={handleSplashFinish}
+        />
+      )}
     </View>
   );
 }
@@ -187,14 +254,15 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   outerContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     width: '100%',
   },
   appContainer: {
     flex: 1,
     width: '100%',
+  },
+  webDesktopFrame: {
     maxWidth: 600,
+    alignSelf: 'center',
     ...(Platform.OS === 'web'
       ? {
           boxShadow: '0 4px 24px rgba(40, 30, 20, 0.08)',

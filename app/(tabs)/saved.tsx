@@ -24,6 +24,7 @@ import {
 import { ThemeColors } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { HamburgerMenuButton } from '../../src/context/SideNavContext';
+import { useResponsive } from '../../src/hooks/useResponsive';
 
 interface SavedCardItemProps {
   recipe: Recipe;
@@ -133,6 +134,7 @@ export default function SavedScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, shadows } = useTheme();
+  const { numColumns } = useResponsive();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const { bookmarks: bookmarkedIds, toggleBookmark: toggleBm } = useBookmarks();
@@ -195,7 +197,7 @@ export default function SavedScreen() {
 
   const renderSavedItem = useCallback(
     ({ item, index }: { item: Recipe; index: number }) => (
-      <View style={styles.listSection}>
+      <View style={[styles.listSection, numColumns > 1 && { flex: 1 / numColumns }]}>
         <SavedCardItem
           recipe={item}
           index={index}
@@ -205,12 +207,14 @@ export default function SavedScreen() {
         />
       </View>
     ),
-    [router, styles]
+    [router, styles, numColumns]
   );
 
   return (
     <View style={[styles.safeArea, { paddingTop: insets.top }]}>
       <FlatList
+        key={`cols-${numColumns}`}
+        numColumns={numColumns}
         style={styles.container}
         contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 88 }]}
         data={bookmarkedRecipes}

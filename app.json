@@ -8,14 +8,14 @@
                  "orientation": "portrait",
                  "icon": "./assets/icon.png",
                  "userInterfaceStyle": "automatic",
-                 "backgroundColor": "#FFFDF9",
+                 "backgroundColor": "#FAF6F0",
                  "ios": {
                              "supportsTablet": true
                          },
                  "android": {
                                  "package": "com.ulammate.app",
                                  "versionCode": 3,
-                                 "backgroundColor": "#FFFDF9",
+                                 "backgroundColor": "#FAF6F0",
                                  "adaptiveIcon": {
                                                       "foregroundImage": "./assets/android-icon-foreground.png",
                                                       "backgroundColor": "#FBEFC9"
@@ -46,10 +46,10 @@
                                  [
                                      "expo-splash-screen",
                                      {
-                                         "image": "./assets/splash-icon.png",
+                                         "image": "./assets/splash-palayok.png",
                                          "imageWidth": 200,
                                          "resizeMode": "contain",
-                                         "backgroundColor": "#FFFDF9"
+                                         "backgroundColor": "#FAF6F0"
                                      }
                                  ],
                                  "expo-audio",

@@ -29,7 +29,10 @@ export interface ThemeColors {
   accentGreenLight: string;
   accentGreenDark: string;
   success: string;
+  successText: string;
   successSoft: string;
+  successBorder: string;
+  successOnFill: string;
 
   warning: string;
   warningSoft: string;
@@ -80,10 +83,13 @@ export const LightColors: ThemeColors = {
   pillInactiveBorder: '#E6DDD0',
 
   accentGreen: '#2E7D4F',
-  accentGreenLight: '#EDF5F0',
+  accentGreenLight: '#E8F5EE',
   accentGreenDark: '#1E5B38',
   success: '#2E7D4F',
-  successSoft: '#EDF5F0',
+  successText: '#2E7D4F',
+  successSoft: '#E8F5EE',
+  successBorder: 'rgba(46, 125, 79, 0.25)',
+  successOnFill: '#FFFFFF',
 
   warning: '#D97706',
   warningSoft: '#FEF3C7',
@@ -128,16 +134,19 @@ export const DarkColors: ThemeColors = {
   primarySoftBorder: '#5C3424',
 
   pillBudget: '#F26B3A',
-  pillTime: '#2E7D4F',
+  pillTime: '#22C55E',
   pillSkill: '#475569',
   pillInactiveBg: '#2C2521',
   pillInactiveBorder: '#382F2A',
 
-  accentGreen: '#4ADE80',
-  accentGreenLight: '#183024',
-  accentGreenDark: '#166534',
-  success: '#4ADE80',
-  successSoft: '#183024',
+  accentGreen: '#39FF88',
+  accentGreenLight: '#122B1D',
+  accentGreenDark: '#4ADE80',
+  success: '#39FF88',
+  successText: '#4ADE80',
+  successSoft: '#122B1D',
+  successBorder: 'rgba(34, 197, 94, 0.4)',
+  successOnFill: '#0B1F14',
 
   warning: '#FBBF24',
   warningSoft: '#382610',
@@ -147,7 +156,7 @@ export const DarkColors: ThemeColors = {
   overlay: 'rgba(0, 0, 0, 0.68)',
 
   tagBudget: '#F26B3A',
-  tagTime: '#2E7D4F',
+  tagTime: '#4ADE80',
   tagSkill: '#475569',
 
   mistakeBg: '#3A1C1C',

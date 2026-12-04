@@ -31,6 +31,7 @@ import { SubstituteModal } from '../../src/components/SubstituteModal';
 import { TroubleshootModal } from '../../src/components/TroubleshootModal';
 import { ThemeColors } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
+import { useResponsive } from '../../src/hooks/useResponsive';
 import { getRecipeImage } from '../../src/constants/recipeImages';
 import {
   ActiveSwap,
@@ -41,6 +42,7 @@ export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const { isTabletLandscape } = useResponsive();
   const { colors, shadows, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const isCompact = width < 360;
@@ -413,10 +415,14 @@ export default function RecipeDetailScreen() {
         </View>
       </View>
 
-      {/* OVERVIEW MODE */}
-      {mode === 'overview' ? (
+      {/* OVERVIEW & COOKING MODE (Two-pane in tablet landscape) */}
+      <View style={isTabletLandscape ? { flex: 1, flexDirection: 'row' } : { flex: 1 }}>
+      {(isTabletLandscape || mode === 'overview') && (
         <ScrollView
-          style={styles.scrollContainer}
+          style={[
+            styles.scrollContainer,
+            isTabletLandscape && { borderRightWidth: 1, borderRightColor: colors.border },
+          ]}
           contentContainerStyle={[
             styles.scrollContent,
             isCompact && { padding: 14, paddingBottom: 36 },
@@ -723,7 +729,8 @@ export default function RecipeDetailScreen() {
             </TouchableOpacity>
           </View>
         </ScrollView>
-      ) : (
+      )}
+      {(isTabletLandscape || mode !== 'overview') && (
         /* STEP-BY-STEP COOKING MODE */
         <View style={styles.cookingModeContainer}>
           {/* Step Progress Tracker */}
@@ -916,6 +923,7 @@ export default function RecipeDetailScreen() {
           </View>
         </View>
       )}
+      </View>
 
       {/* Substitute Modal */}
       <SubstituteModal

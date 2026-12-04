@@ -14,7 +14,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Reanimated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UlamMateAnimatedIcon } from '../UlamMateAnimatedIcon';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -63,6 +63,8 @@ type OnboardingPalette = {
   primary: string;
   primaryDark: string;
   herb: string;
+  herbSoft: string;
+  herbBorder: string;
   gold: string;
   text: string;
   textMuted: string;
@@ -93,16 +95,16 @@ export function getTimeOfDayMealContext(
   const resolvedSlot: 'morning' | 'afternoon' | 'evening' =
     overrideWindow !== 'auto'
       ? overrideWindow
-      : hour < 12
+      : hour >= 6 && hour < 14
       ? 'morning'
-      : hour < 18
+      : hour >= 14 && hour < 18
       ? 'afternoon'
       : 'evening';
 
   if (resolvedSlot === 'morning') {
     return {
       slotKey: 'morning',
-      greeting: 'Magandang araw',
+      greeting: 'Magandang umaga',
       windowLabel: 'Morning Pick · Great for Breakfast',
       mealCategory: 'Morning Dish',
       emoji: '🌅',
@@ -320,6 +322,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     height: windowHeight,
     isSmallPhone: isNarrow,
     isCompactHeight,
+    isTablet,
     horizontalPadding,
   } = useResponsive();
   const { colors } = useTheme();
@@ -330,7 +333,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       surfaceAlt: colors.surfaceElevated,
       primary: colors.primary,
       primaryDark: colors.primaryDark,
-      herb: colors.success,
+      herb: colors.successText,
+      herbSoft: colors.successSoft,
+      herbBorder: colors.successBorder,
       gold: colors.warning,
       text: colors.textPrimary,
       textMuted: colors.textSecondary,
@@ -346,7 +351,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const stepMascotSize = isCompactHeight ? 104 : 130;
   const compactMascotSize = isCompactHeight ? 94 : 118;
 
-  // Show animated splash once per app launch until the user taps anywhere
+  // Stage 2: Loading / Welcome screen ("Tap anywhere to continue") shown once per session before Step 1
   const [showSplash, setShowSplash] = useState<boolean>(() => !splashDismissedThisSession);
   const [step, setStep] = useState<number>(1);
   const [nameInput, setNameInput] = useState<string>(initialName);
@@ -398,8 +403,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   useEffect(() => {
     if (!showSplash) return;
 
-    splashScale.setValue(0.84);
-    splashOpacity.setValue(0);
+    splashScale.setValue(0.92);
+    splashOpacity.setValue(1);
     splashProgress.setValue(0);
 
     Animated.parallel([
@@ -407,17 +412,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         toValue: 1,
         friction: 6,
         tension: 65,
-        useNativeDriver: true,
-      }),
-      Animated.timing(splashOpacity, {
-        toValue: 1,
-        duration: 420,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
       Animated.timing(splashProgress, {
         toValue: 1,
-        duration: 2400,
+        duration: 1800,
         easing: Easing.inOut(Easing.quad),
         useNativeDriver: false,
       }),
@@ -431,9 +430,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
     Animated.timing(splashOpacity, {
       toValue: 0,
-      duration: 240,
+      duration: 220,
       easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start(() => {
       setShowSplash(false);
       setStep(1);
@@ -685,7 +684,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <View style={styles.matchBanner}>
               <Text style={[styles.matchBannerText, isNarrow && { fontSize: 12 }]}>
                 ✨{' '}
-                <Text style={{ fontWeight: '800', color: '#243D0B' }}>
+                <Text style={{ fontWeight: '800', color: colors.success }}>
                   {matchedDishesCount} Pinoy ulam recipes
                 </Text>{' '}
                 unlocked with your selection!
@@ -760,18 +759,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <UlamMateAnimatedIcon size={compactMascotSize} variant="mascot" />
             <Text style={styles.stepTitle}>Never Forget to Cook 🍲</Text>
             <Text style={styles.bodyCopy}>
-              Tap any meal below to toggle daily reminders for{' '}
-              <Text style={styles.boldText}>Almusal, Tanghalian, Merienda, and Hapunan</Text>.
+              Tap any meal below to toggle daily dish picks for{' '}
+              <Text style={styles.boldText}>Almusal (6:00 AM), Tanghalian (12:00 PM), and Hapunan (6:00 PM)</Text>.
             </Text>
 
             {/* Interactive Meal reminder rows */}
             <View style={styles.stackList}>
               {(
                 [
-                  { key: 'breakfast', emoji: '🌅', label: 'Almusal (Breakfast)', time: '7:00 AM' },
-                  { key: 'lunch', emoji: '☀️', label: 'Tanghalian (Lunch)', time: '11:30 AM' },
-                  { key: 'merienda', emoji: '🥟', label: 'Merienda', time: '3:30 PM' },
-                  { key: 'dinner', emoji: '🌙', label: 'Hapunan (Dinner)', time: '6:30 PM' },
+                  { key: 'breakfast', emoji: '🌅', label: 'Almusal (Breakfast)', time: '6:00 AM' },
+                  { key: 'lunch', emoji: '☀️', label: 'Tanghalian (Lunch)', time: '12:00 PM' },
+                  { key: 'dinner', emoji: '🌙', label: 'Hapunan (Dinner)', time: '6:00 PM' },
                 ] as const
               ).map((item) => {
                 const enabled = Boolean(mealNotifications[item.key]);
@@ -915,7 +913,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Top Progress Header */}
-        <View style={[styles.header, { paddingHorizontal: horizontalPadding, maxWidth: 540, width: '100%', alignSelf: 'center' }]}>
+        <View style={[styles.header, { paddingHorizontal: horizontalPadding, maxWidth: isTablet ? 640 : 540, width: '100%', alignSelf: 'center' }]}>
           <View style={styles.headerTopRow}>
             {step > 1 ? (
               <TouchableOpacity onPress={handleBack} style={styles.navPill}>
@@ -955,16 +953,22 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         >
           <Reanimated.View
             key={step}
-            entering={FadeInRight.duration(220)}
-            exiting={FadeOutLeft.duration(180)}
-            style={[styles.animatedPane, { maxWidth: 520, alignSelf: 'center' }]}
+            entering={FadeIn.duration(180)}
+            style={[
+              styles.animatedPane,
+              {
+                maxWidth: isTablet ? 640 : 520,
+                alignSelf: 'center',
+                backgroundColor: colors.background,
+              },
+            ]}
           >
             {renderStepBody()}
           </Reanimated.View>
         </ScrollView>
 
         {/* Bottom Primary CTA */}
-        <View style={[styles.footer, { paddingHorizontal: horizontalPadding, maxWidth: 540, width: '100%', alignSelf: 'center' }]}>
+        <View style={[styles.footer, { paddingHorizontal: horizontalPadding, maxWidth: isTablet ? 640 : 540, width: '100%', alignSelf: 'center' }]}>
           <TouchableOpacity
             style={styles.primaryBtn}
             onPress={handleNext}
@@ -1281,15 +1285,15 @@ const createStyles = (PALETTE: OnboardingPalette) =>
     width: '100%',
     padding: 13,
     borderRadius: 16,
-    backgroundColor: '#EAF4DF',
+    backgroundColor: PALETTE.herbSoft,
     borderWidth: 1,
-    borderColor: '#C5DFAA',
+    borderColor: PALETTE.herbBorder,
     alignItems: 'center',
   },
   matchBannerText: {
     fontSize: 13,
     lineHeight: 19,
-    color: '#345214',
+    color: PALETTE.herb,
     fontWeight: '600',
     textAlign: 'center',
     flexShrink: 1,
@@ -1608,17 +1612,17 @@ const createStyles = (PALETTE: OnboardingPalette) =>
     textDecorationLine: 'underline',
   },
   notifGrantedBanner: {
-    backgroundColor: '#EAF5E4',
+    backgroundColor: PALETTE.herbSoft,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#C6DFB8',
+    borderColor: PALETTE.herbBorder,
     marginTop: 4,
     width: '100%',
   },
   notifGrantedText: {
     fontSize: 13,
-    color: '#3A6E22',
+    color: PALETTE.herb,
     fontWeight: '600',
     textAlign: 'center',
     lineHeight: 19,

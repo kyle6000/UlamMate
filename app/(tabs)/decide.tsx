@@ -41,7 +41,7 @@ if (
 export default function DecideScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { isSmallPhone, horizontalPadding } = useResponsive();
+  const { isSmallPhone, horizontalPadding, numColumns } = useResponsive();
   const { colors, shadows } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -275,15 +275,17 @@ export default function DecideScreen() {
 
   const renderRecipeItem = useCallback(
     ({ item, index }: { item: Recipe; index: number }) => (
-      <RecipeCard
-        recipe={item}
-        index={index}
-        isBookmarked={bookmarks.includes(item.id)}
-        onPress={() => handleOpenRecipe(item.id)}
-        onToggleBookmark={() => handleToggleBookmark(item.id)}
-      />
+      <View style={numColumns > 1 ? { flex: 1 / numColumns } : undefined}>
+        <RecipeCard
+          recipe={item}
+          index={index}
+          isBookmarked={bookmarks.includes(item.id)}
+          onPress={() => handleOpenRecipe(item.id)}
+          onToggleBookmark={() => handleToggleBookmark(item.id)}
+        />
+      </View>
     ),
-    [bookmarks, handleOpenRecipe, handleToggleBookmark]
+    [bookmarks, handleOpenRecipe, handleToggleBookmark, numColumns]
   );
 
   const listHeader = (
@@ -500,6 +502,8 @@ export default function DecideScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <FlatList
+          key={`cols-${numColumns}`}
+          numColumns={numColumns}
           style={styles.container}
           contentContainerStyle={[styles.contentContainer, { paddingBottom: contentPaddingBottom }]}
           data={isLoading && recipes.length === 0 ? [] : filteredRecipes}
@@ -563,31 +567,31 @@ const createStyles = (colors: ThemeColors) =>
     paddingBottom: 100,
   },
   header: {
-    paddingTop: 8,
-    paddingBottom: 10,
+    paddingTop: 4,
+    paddingBottom: 8,
   },
   headerTitle: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '800',
     color: colors.textPrimary,
   },
   headerSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: colors.textSecondary,
-    marginTop: 2,
+    marginTop: 1,
   },
   // Search bar
   searchBarWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: 12,
-    paddingVertical: Platform.OS === 'ios' ? 10 : 6,
-    marginBottom: 14,
-    minHeight: 44,
+    paddingVertical: Platform.OS === 'ios' ? 8 : 4,
+    marginBottom: 10,
+    minHeight: 40,
   },
   searchIcon: {
     marginRight: 8,
@@ -605,13 +609,13 @@ const createStyles = (colors: ThemeColors) =>
     flexShrink: 0,
   },
   heroSection: {
-    marginBottom: 16,
+    marginBottom: 10,
   },
   heroCard: {
     backgroundColor: colors.primary,
-    borderRadius: 20,
-    padding: 18,
-    gap: 10,
+    borderRadius: 18,
+    padding: 13,
+    gap: 6,
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -641,16 +645,16 @@ const createStyles = (colors: ThemeColors) =>
     fontWeight: '500',
   },
   heroTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
     color: colors.white,
-    marginTop: 2,
-    lineHeight: 24,
+    marginTop: 1,
+    lineHeight: 21,
   },
   heroBody: {
     fontSize: 12,
     color: 'rgba(255, 255, 255, 0.88)',
-    lineHeight: 17,
+    lineHeight: 16,
   },
   pickButton: {
     flexDirection: 'row',
@@ -658,9 +662,9 @@ const createStyles = (colors: ThemeColors) =>
     justifyContent: 'center',
     gap: 8,
     backgroundColor: colors.white,
-    borderRadius: 14,
-    paddingVertical: 12,
-    marginTop: 4,
+    borderRadius: 12,
+    paddingVertical: 9,
+    marginTop: 2,
   },
   pickButtonText: {
     fontSize: 14,
@@ -668,8 +672,8 @@ const createStyles = (colors: ThemeColors) =>
     color: colors.primary,
   },
   filtersContainer: {
-    gap: 8,
-    marginBottom: 12,
+    gap: 6,
+    marginBottom: 8,
   },
   filterSectionHeader: {
     flexDirection: 'row',
@@ -718,9 +722,9 @@ const createStyles = (colors: ThemeColors) =>
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    marginBottom: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     backgroundColor: colors.surfaceSoft,
     borderRadius: 10,
     borderWidth: 1,
@@ -733,8 +737,8 @@ const createStyles = (colors: ThemeColors) =>
     lineHeight: 15,
   },
   listHeaderRow: {
-    marginBottom: 10,
-    marginTop: 4,
+    marginBottom: 6,
+    marginTop: 2,
   },
   listHeaderTitle: {
     fontSize: 15,

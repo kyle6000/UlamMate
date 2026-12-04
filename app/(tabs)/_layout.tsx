@@ -157,10 +157,10 @@ export default function TabLayout() {
           tabBarButton: makeSpotlightTabButton('favorites'),
           tabBarBadge: bookmarkCount,
           tabBarBadgeStyle: {
-            backgroundColor: colors.accentGreenDark,
+            backgroundColor: colors.success,
             fontSize: 10,
             fontWeight: '800',
-            color: colors.white,
+            color: colors.successOnFill,
           },
           tabBarIcon: ({ color, focused }) => (
             <Ionicons

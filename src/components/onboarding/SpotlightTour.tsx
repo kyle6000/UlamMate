@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import Animated, {
   FadeIn,
-  FadeOut,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
@@ -139,7 +138,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
   const currentStep = TOUR_STEPS[stepIndex];
   const rect = cachedRects[currentStep.key] ?? null;
 
-  // Pulse loop on UI thread
+  // Sync initial tab focus & pulse loop on UI thread
   useEffect(() => {
     if (!visible) {
       setStepIndex(0);
@@ -147,6 +146,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
       return;
     }
 
+    onStepFocus?.(TOUR_STEPS[0].key);
     pulseScale.value = withRepeat(
       withSequence(
         withTiming(1.04, { duration: 900 }),
@@ -155,7 +155,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
       -1,
       true
     );
-  }, [visible, pulseScale]);
+  }, [visible, pulseScale, onStepFocus]);
 
   // Cache all 5 tab target coordinates once on initial layout
   const measureAllTargetsOnce = useCallback(() => {
@@ -217,17 +217,12 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
 
   useEffect(() => {
     if (!visible) return;
+    setCachedRects({});
     const tid = setTimeout(() => {
       requestAnimationFrame(() => measureAllTargetsOnce());
-    }, 140);
+    }, 180);
     return () => clearTimeout(tid);
-  }, [visible, containerWidth, containerHeight, measureAllTargetsOnce]);
-
-  // Focus active tab and animate cutout smoothly when step changes
-  useEffect(() => {
-    if (!visible) return;
-    onStepFocus?.(currentStep.key);
-  }, [visible, stepIndex, currentStep.key, onStepFocus]);
+  }, [visible, windowWidth, windowHeight, containerWidth, containerHeight, measureAllTargetsOnce]);
 
   useEffect(() => {
     if (!rect) return;
@@ -254,9 +249,15 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
 
   if (!visible) return null;
 
+  const goToStep = (nextIdx: number) => {
+    const clamped = Math.max(0, Math.min(TOUR_STEPS.length - 1, nextIdx));
+    onStepFocus?.(TOUR_STEPS[clamped].key);
+    setStepIndex(clamped);
+  };
+
   const handleNext = () => {
     if (stepIndex < TOUR_STEPS.length - 1) {
-      setStepIndex((prev) => prev + 1);
+      goToStep(stepIndex + 1);
     } else {
       onComplete();
     }
@@ -264,7 +265,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
 
   const handleBack = () => {
     if (stepIndex > 0) {
-      setStepIndex((prev) => prev - 1);
+      goToStep(stepIndex - 1);
     }
   };
 
@@ -359,8 +360,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
       >
         <Animated.View
           key={currentStep.key}
-          entering={FadeIn.duration(200)}
-          exiting={FadeOut.duration(140)}
+          entering={FadeIn.duration(180)}
           style={[
             styles.tooltipCard,
             {

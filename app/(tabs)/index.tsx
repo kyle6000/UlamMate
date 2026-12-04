@@ -7,7 +7,7 @@ import {
   StyleSheet,
   Platform,
   Animated,
-  Easing,
+  AppState,
   Modal,
   Pressable,
   useWindowDimensions,
@@ -21,11 +21,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Recipe, CookingLogEntry } from '../../src/types';
 import {
   getAllRecipes,
+  getCachedUserName,
   getCookingHistory,
   getUserName,
   subscribeCookingHistory,
+  subscribeUserName,
   useBookmarks,
 } from '../../src/db';
+import { useResponsive } from '../../src/hooks/useResponsive';
 import { ThemeColors } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { getRecipeImage } from '../../src/constants/recipeImages';
@@ -79,8 +82,7 @@ function getTimeContext(date: Date = new Date()): {
   icon: keyof typeof Ionicons.glyphMap;
 } {
   const hour = date.getHours();
-  const minute = date.getMinutes();
-  if (hour < 11) {
+  if (hour >= 6 && hour < 14) {
     return {
       period: 'morning',
       greetingPrefix: 'Magandang umaga',
@@ -88,19 +90,11 @@ function getTimeContext(date: Date = new Date()): {
       icon: 'sunny-outline',
     };
   }
-  if (hour >= 11 && hour < 14) {
+  if (hour >= 14 && hour < 18) {
     return {
       period: 'afternoon',
       greetingPrefix: 'Magandang hapon',
-      periodLabel: 'Lunch Idea · Hearty Tanghalian',
-      icon: 'partly-sunny-outline',
-    };
-  }
-  if (hour < 16 || (hour === 16 && minute <= 30)) {
-    return {
-      period: 'afternoon',
-      greetingPrefix: 'Magandang hapon',
-      periodLabel: 'Merienda Pick · Early Dinner Prep',
+      periodLabel: 'Afternoon Pick · Tanghalian & Merienda',
       icon: 'partly-sunny-outline',
     };
   }
@@ -118,11 +112,17 @@ export default function KusinaDashboardScreen() {
   const insets = useSafeAreaInsets();
   const { bookmarks } = useBookmarks();
   const { width } = useWindowDimensions();
+  const { isTabletLandscape, horizontalPadding } = useResponsive();
   const { colors, shadows, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const isNarrow = width < 340;
+  const tileWidthStyle = isNarrow
+    ? { width: '100%' as const }
+    : isTabletLandscape
+    ? { width: '23.5%' as const }
+    : undefined;
 
-  const [userName, setUserName] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string | null>(() => getCachedUserName());
 
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [cookingHistory, setCookingHistory] = useState<CookingLogEntry[]>([]);
@@ -164,6 +164,14 @@ export default function KusinaDashboardScreen() {
   useEffect(() => {
     const unsubHistory = subscribeCookingHistory((entries) => {
       setCookingHistory(entries);
+    });
+    const unsubUserName = subscribeUserName((nextName) => {
+      setUserName(nextName && nextName.trim().length > 0 ? nextName.trim() : null);
+    });
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        setTimeCtx(getTimeContext());
+      }
     });
 
     Animated.timing(fadeAnim, {
@@ -242,6 +250,8 @@ export default function KusinaDashboardScreen() {
     init();
     return () => {
       unsubHistory();
+      unsubUserName();
+      appStateSub.remove();
     };
   }, []);
 
@@ -346,12 +356,12 @@ export default function KusinaDashboardScreen() {
         />
 
         {/* Quick Dashboard Shortcuts */}
-        <Text style={styles.sectionLabel}>Explore Your Kusina</Text>
-        <View style={styles.grid}>
+        <Text style={[styles.sectionLabel, { paddingHorizontal: horizontalPadding }]}>Explore Your Kusina</Text>
+        <View style={[styles.grid, { paddingHorizontal: horizontalPadding }]}>
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(tabs)/decide')}
-            style={[styles.dashCard, shadows.card, isNarrow && { width: '100%' }]}
+            style={[styles.dashCard, shadows.card, tileWidthStyle]}
           >
             <View style={[styles.dashIconBox, { backgroundColor: colors.primarySoft }]}>
               <Ionicons name="sparkles" size={22} color={colors.primary} />
@@ -365,7 +375,7 @@ export default function KusinaDashboardScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(tabs)/pantry')}
-            style={[styles.dashCard, shadows.card, isNarrow && { width: '100%' }]}
+            style={[styles.dashCard, shadows.card, tileWidthStyle]}
           >
             <View style={[styles.dashIconBox, { backgroundColor: colors.successSoft }]}>
               <Ionicons name="basket" size={22} color={colors.success} />
@@ -379,7 +389,7 @@ export default function KusinaDashboardScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(tabs)/plano' as any)}
-            style={[styles.dashCard, shadows.card, isNarrow && { width: '100%' }]}
+            style={[styles.dashCard, shadows.card, tileWidthStyle]}
           >
             <View style={[styles.dashIconBox, { backgroundColor: colors.warningSoft }]}>
               <Ionicons name="calendar" size={22} color={colors.warning} />
@@ -393,7 +403,7 @@ export default function KusinaDashboardScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push('/(tabs)/saved')}
-            style={[styles.dashCard, shadows.card, isNarrow && { width: '100%' }]}
+            style={[styles.dashCard, shadows.card, tileWidthStyle]}
           >
             <View
               style={[

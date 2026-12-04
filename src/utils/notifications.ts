@@ -1,48 +1,117 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { getAllRecipes } from '../db';
+import { Recipe } from '../types';
 
 export const MEAL_REMINDERS_CHANNEL_ID = 'meal-reminders';
 const NOTIFICATION_ENABLED_KEY = 'ulammate_notifications_enabled_v1';
 
 export interface MealScheduleSlot {
-  id: string;
-  title: string;
-  body: string;
+  id: 'almusal' | 'tanghalian' | 'hapunan';
+  label: string;
+  timeLabel: string;
   hour: number;
   minute: number;
+  poolIds: string[];
+  fallbackTitle: string;
+  fallbackBody: string;
 }
 
 export const MEAL_SCHEDULE_SLOTS: MealScheduleSlot[] = [
   {
     id: 'almusal',
-    title: 'Almusal Time! 🌅',
-    body: 'Start your morning right—tap UlamMate for quick Filipino breakfast ideas.',
-    hour: 7,
+    label: 'Almusal Idea',
+    timeLabel: '6:00 AM',
+    hour: 6,
     minute: 0,
+    poolIds: [
+      'tortang-talong',
+      'scrambled-egg-tomatoes',
+      'ginisang-sardinas-egg',
+      'corned-beef-guisado',
+      'arroz-caldo',
+      'tortang-giniling',
+    ],
+    fallbackTitle: 'Almusal Idea (6:00 AM): Tortang Talong',
+    fallbackBody: 'Ready in 25 mins (~₱70). Tap to view ingredients & steps!',
   },
   {
     id: 'tanghalian',
-    title: 'Anong Ulam for Tanghalian? ☀️',
-    body: 'Lunch is coming up! Let UlamMate pick a sulit dish from your pantry.',
-    hour: 11,
-    minute: 30,
-  },
-  {
-    id: 'merienda',
-    title: 'Merienda Break! 🥟',
-    body: 'Craving something warm or savory? Check UlamMate for quick afternoon bites.',
-    hour: 15,
-    minute: 30,
+    label: 'Tanghalian Idea',
+    timeLabel: '12:00 PM',
+    hour: 12,
+    minute: 0,
+    poolIds: [
+      'chicken-tinola',
+      'classic-chicken-adobo',
+      'pork-sinigang',
+      'pork-menudo',
+      'chicken-afritada',
+      'pork-bistek-tagalog',
+      'ginisang-munggo',
+      'pinakbet-tagalog',
+    ],
+    fallbackTitle: 'Tanghalian Idea (12:00 PM): Chicken Tinola',
+    fallbackBody: 'Warm lunch pick • 35 mins (~₱230).',
   },
   {
     id: 'hapunan',
-    title: 'Hapunan Prep Time 🌙',
-    body: 'Time to plan dinner! Open UlamMate for comforting lutong bahay picks.',
+    label: 'Hapunan Idea',
+    timeLabel: '6:00 PM',
     hour: 18,
-    minute: 30,
+    minute: 0,
+    poolIds: [
+      'adobong-pusit',
+      'nilagang-baboy',
+      'sinigang-bangus',
+      'pork-humba',
+      'pork-pochero',
+      'sinampalukang-manok',
+      'laing-bicol',
+      'bistek-bangus',
+    ],
+    fallbackTitle: 'Hapunan Idea (6:00 PM): Classic Adobong Pusit',
+    fallbackBody: 'Dinner pick • 22 mins (~₱230).',
   },
 ];
+
+function pickRecipeForSlot(recipes: Recipe[], poolIds: string[]): Recipe | null {
+  if (recipes.length === 0) return null;
+  const pool = recipes.filter((r) => poolIds.includes(r.id));
+  const candidates = pool.length > 0 ? pool : recipes;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function buildSlotNotificationContent(
+  slot: MealScheduleSlot,
+  recipe: Recipe | null
+): { title: string; body: string; recipeId?: string } {
+  if (!recipe) {
+    return { title: slot.fallbackTitle, body: slot.fallbackBody };
+  }
+
+  const title = `${slot.label} (${slot.timeLabel}): ${recipe.title}`;
+  if (slot.id === 'almusal') {
+    return {
+      title,
+      body: `Ready in ${recipe.totalTimeMins} mins (~₱${recipe.estimatedCostPhp}). Tap to view ingredients & steps!`,
+      recipeId: recipe.id,
+    };
+  }
+  if (slot.id === 'tanghalian') {
+    return {
+      title,
+      body: `Warm lunch pick • ${recipe.totalTimeMins} mins (~₱${recipe.estimatedCostPhp}).`,
+      recipeId: recipe.id,
+    };
+  }
+  return {
+    title,
+    body: `Dinner pick • ${recipe.totalTimeMins} mins (~₱${recipe.estimatedCostPhp}).`,
+    recipeId: recipe.id,
+  };
+}
 
 let handlerConfigured = false;
 
@@ -95,22 +164,30 @@ export async function setSavedNotificationsEnabled(enabled: boolean): Promise<vo
 }
 
 /**
- * Cancels existing scheduled reminders and schedules recurring daily meal
- * notifications for Almusal (7:00 AM), Tanghalian (11:30 AM), Merienda (3:30 PM),
- * and Hapunan (6:30 PM).
+ * Cancels existing scheduled reminders and schedules recurring daily dish-specific
+ * notifications for Almusal (6:00 AM), Tanghalian (12:00 PM), and Hapunan (6:00 PM).
  */
 export async function scheduleDailyMealReminders(): Promise<void> {
   if (Platform.OS === 'web') return;
   await ensureAndroidNotificationChannel();
   await Notifications.cancelAllScheduledNotificationsAsync();
 
+  let recipes: Recipe[] = [];
+  try {
+    recipes = await getAllRecipes();
+  } catch {
+    recipes = [];
+  }
+
   for (const slot of MEAL_SCHEDULE_SLOTS) {
+    const recipe = pickRecipeForSlot(recipes, slot.poolIds);
+    const { title, body, recipeId } = buildSlotNotificationContent(slot, recipe);
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: slot.title,
-        body: slot.body,
+        title,
+        body,
         sound: 'default',
-        data: { mealSlot: slot.id },
+        data: { mealSlot: slot.id, ...(recipeId ? { recipeId } : {}) },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -148,7 +225,7 @@ export interface EnableNotificationsResult {
 
 /**
  * Requests OS notification permission, creates the Android channel, persists
- * the preference, fires a confirmation notification, and schedules daily meal reminders.
+ * the preference, fires a confirmation notification, and schedules daily dish reminders.
  */
 export async function enableMealNotifications(): Promise<EnableNotificationsResult> {
   if (Platform.OS === 'web') {
@@ -173,7 +250,7 @@ export async function enableMealNotifications(): Promise<EnableNotificationsResu
   await setSavedNotificationsEnabled(true);
   await sendImmediateNotification(
     'UlamMate Notifications Active! 🍲',
-    "We'll remind you before Almusal, Tanghalian, Merienda, and Hapunan."
+    "We'll send dish picks at 6:00 AM (Almusal), 12:00 PM (Tanghalian), and 6:00 PM (Hapunan)."
   );
   await scheduleDailyMealReminders();
 

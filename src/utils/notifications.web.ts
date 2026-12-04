@@ -4,9 +4,9 @@ export const MEAL_REMINDERS_CHANNEL_ID = 'meal-reminders';
 const NOTIFICATION_ENABLED_KEY = 'ulammate_notifications_enabled_v1';
 
 export interface MealScheduleSlot {
-  id: string;
-  title: string;
-  body: string;
+  id: 'almusal' | 'tanghalian' | 'hapunan';
+  label: string;
+  timeLabel: string;
   hour: number;
   minute: number;
 }
@@ -14,31 +14,24 @@ export interface MealScheduleSlot {
 export const MEAL_SCHEDULE_SLOTS: MealScheduleSlot[] = [
   {
     id: 'almusal',
-    title: 'Almusal Time! 🌅',
-    body: 'Start your morning right—tap UlamMate for quick Filipino breakfast ideas.',
-    hour: 7,
+    label: 'Almusal Idea',
+    timeLabel: '6:00 AM',
+    hour: 6,
     minute: 0,
   },
   {
     id: 'tanghalian',
-    title: 'Anong Ulam for Tanghalian? ☀️',
-    body: 'Lunch is coming up! Let UlamMate pick a sulit dish from your pantry.',
-    hour: 11,
-    minute: 30,
-  },
-  {
-    id: 'merienda',
-    title: 'Merienda Break! 🥟',
-    body: 'Craving something warm or savory? Check UlamMate for quick afternoon bites.',
-    hour: 15,
-    minute: 30,
+    label: 'Tanghalian Idea',
+    timeLabel: '12:00 PM',
+    hour: 12,
+    minute: 0,
   },
   {
     id: 'hapunan',
-    title: 'Hapunan Prep Time 🌙',
-    body: 'Time to plan dinner! Open UlamMate for comforting lutong bahay picks.',
+    label: 'Hapunan Idea',
+    timeLabel: '6:00 PM',
     hour: 18,
-    minute: 30,
+    minute: 0,
   },
 ];
 

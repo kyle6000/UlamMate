@@ -539,6 +539,26 @@ export async function clearCookingHistory(): Promise<void> {
 /**
  * User Profile (Name Onboarding)
  */
+type UserNameListener = (name: string | null) => void;
+const userNameListeners = new Set<UserNameListener>();
+let cachedUserName: string | null = null;
+
+export function getCachedUserName(): string | null {
+  return cachedUserName;
+}
+
+export function subscribeUserName(listener: UserNameListener): () => void {
+  userNameListeners.add(listener);
+  return () => {
+    userNameListeners.delete(listener);
+  };
+}
+
+function notifyUserNameListeners(name: string | null): void {
+  cachedUserName = name;
+  userNameListeners.forEach((listener) => listener(name));
+}
+
 export async function getUserName(): Promise<string | null> {
   await initDatabase();
 
@@ -549,6 +569,7 @@ export async function getUserName(): Promise<string | null> {
         ['user_name']
       )) as { value: string } | null;
       if (row && row.value) {
+        cachedUserName = row.value;
         return row.value;
       }
     } catch (e) {
@@ -558,7 +579,8 @@ export async function getUserName(): Promise<string | null> {
 
   try {
     const val = await AsyncStorage.getItem(STORAGE_KEYS.USER_NAME);
-    return val || null;
+    cachedUserName = val || null;
+    return cachedUserName;
   } catch {
     return null;
   }
@@ -567,6 +589,7 @@ export async function getUserName(): Promise<string | null> {
 export async function saveUserName(name: string): Promise<void> {
   await initDatabase();
   const trimmed = name.trim();
+  notifyUserNameListeners(trimmed || null);
 
   if (sqliteDb && Platform.OS !== 'web') {
     try {

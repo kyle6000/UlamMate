@@ -39,6 +39,7 @@ import {
 import { ThemeColors } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { HamburgerMenuButton } from '../../src/context/SideNavContext';
+import { useResponsive } from '../../src/hooks/useResponsive';
 import { getRecipeImage } from '../../src/constants/recipeImages';
 import {
   autoFillWeeklyPlan,
@@ -56,7 +57,7 @@ const PALENGKE_CATEGORIES: {
 }[] = [
   { category: 'Karne', emoji: '🥩', accent: '#C8502E' },
   { category: 'Isda & Seafood', emoji: '🐟', accent: '#0284C7' },
-  { category: 'Gulay & Prutas', emoji: '🥬', accent: '#2E6044' },
+  { category: 'Gulay & Prutas', emoji: '🥬', accent: 'green' },
   { category: 'Sari-Sari Staples', emoji: '🧂', accent: '#D97706' },
 ];
 
@@ -110,6 +111,7 @@ PickerRecipeRow.displayName = 'PickerRecipeRow';
 export default function PlanoScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { isTabletLandscape } = useResponsive();
   const { colors, shadows } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -277,10 +279,11 @@ export default function PlanoScreen() {
     [pickerSlot, selectedDay, styles]
   );
 
-  const totalMissingCount = useMemo(
+  const remainingToBuyCount = useMemo(
     () =>
       Object.values(palengkeData.missingByCategory).reduce(
-        (sum, list) => sum + list.length,
+        (sum, list) =>
+          sum + list.filter((item) => !item.inPantry && !item.isChecked).length,
         0
       ),
     [palengkeData]
@@ -306,59 +309,62 @@ export default function PlanoScreen() {
           </View>
         </View>
 
-        {/* Segmented Control */}
-        <View style={styles.segmentWrap}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setSegment('weekly')}
-            style={[
-              styles.segmentBtn,
-              segment === 'weekly' && styles.segmentBtnActive,
-            ]}
-          >
-            <Ionicons
-              name="calendar-outline"
-              size={15}
-              color={segment === 'weekly' ? colors.white : colors.textSecondary}
-            />
-            <Text
+        {/* Segmented Control (hidden in tablet landscape two-pane mode) */}
+        {!isTabletLandscape && (
+          <View style={styles.segmentWrap}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setSegment('weekly')}
               style={[
-                styles.segmentText,
-                segment === 'weekly' && styles.segmentTextActive,
+                styles.segmentBtn,
+                segment === 'weekly' && styles.segmentBtnActive,
               ]}
             >
-              Weekly Plan
-            </Text>
-          </TouchableOpacity>
+              <Ionicons
+                name="calendar-outline"
+                size={15}
+                color={segment === 'weekly' ? colors.white : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.segmentText,
+                  segment === 'weekly' && styles.segmentTextActive,
+                ]}
+              >
+                Weekly Plan
+              </Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setSegment('palengke')}
-            style={[
-              styles.segmentBtn,
-              segment === 'palengke' && styles.segmentBtnActive,
-            ]}
-          >
-            <Ionicons
-              name="cart-outline"
-              size={15}
-              color={segment === 'palengke' ? colors.white : colors.textSecondary}
-            />
-            <Text
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setSegment('palengke')}
               style={[
-                styles.segmentText,
-                segment === 'palengke' && styles.segmentTextActive,
+                styles.segmentBtn,
+                segment === 'palengke' && styles.segmentBtnActive,
               ]}
             >
-              Palengke List{totalMissingCount > 0 ? ` (${totalMissingCount})` : ''}
-            </Text>
-          </TouchableOpacity>
-        </View>
+              <Ionicons
+                name="cart-outline"
+                size={15}
+                color={segment === 'palengke' ? colors.white : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.segmentText,
+                  segment === 'palengke' && styles.segmentTextActive,
+                ]}
+              >
+                Palengke List{remainingToBuyCount > 0 ? ` (${remainingToBuyCount})` : ''}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
-      {segment === 'weekly' ? (
+      <View style={isTabletLandscape ? { flex: 1, flexDirection: 'row' } : { flex: 1 }}>
+      {(isTabletLandscape || segment === 'weekly') && (
         <ScrollView
-          style={styles.container}
+          style={[styles.container, isTabletLandscape && { borderRightWidth: 1, borderRightColor: colors.border }]}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: insets.bottom + 96 },
@@ -535,7 +541,8 @@ export default function PlanoScreen() {
             })}
           </View>
         </ScrollView>
-      ) : (
+      )}
+      {(isTabletLandscape || segment === 'palengke') && (
         <ScrollView
           style={styles.container}
           contentContainerStyle={[
@@ -563,12 +570,13 @@ export default function PlanoScreen() {
                 </Text>
               </View>
               <View style={styles.palengkeIconCircle}>
-                <Ionicons name="basket" size={22} color={colors.accentGreenDark} />
+                <Ionicons name="basket" size={22} color={colors.success} />
               </View>
             </View>
             <Text style={styles.palengkeBannerSub}>
-              {totalMissingCount} item{totalMissingCount === 1 ? '' : 's'} to buy ·{' '}
-              {palengkeData.inPantryItems.length} already in Pantry
+              {remainingToBuyCount > 0
+                ? `${remainingToBuyCount} ${remainingToBuyCount === 1 ? 'item' : 'items'} to buy · ${palengkeData.inPantryItems.length} already in Pantry`
+                : '0 items remaining · All bought!'}
             </Text>
           </View>
 
@@ -606,13 +614,14 @@ export default function PlanoScreen() {
                 const items = palengkeData.missingByCategory[category];
                 if (items.length === 0) return null;
                 const subtotal = palengkeData.categorySubtotals[category] ?? 0;
+                const resolvedAccent = accent === 'green' ? colors.successText : accent;
                 return (
                   <View key={category} style={styles.catGroup}>
                     <View style={styles.catHeader}>
                       <Text style={styles.catTitle}>
                         {emoji} {category}
                       </Text>
-                      <Text style={[styles.catCount, { color: accent }]}>
+                      <Text style={[styles.catCount, { color: resolvedAccent }]}>
                         {items.length} item{items.length === 1 ? '' : 's'} · ~₱
                         {subtotal}
                       </Text>
@@ -637,7 +646,7 @@ export default function PlanoScreen() {
                             size={22}
                             color={
                               item.isChecked
-                                ? colors.accentGreenDark
+                                ? colors.success
                                 : colors.textMuted
                             }
                           />
@@ -698,7 +707,7 @@ export default function PlanoScreen() {
                       <Ionicons
                         name="checkmark-circle"
                         size={15}
-                        color={colors.accentGreenDark}
+                        color={colors.successText}
                       />
                       <Text style={styles.inPantryBadgeText}>
                         In Pantry ({palengkeData.inPantryItems.length})
@@ -725,7 +734,7 @@ export default function PlanoScreen() {
                           <Ionicons
                             name="checkmark-done-circle"
                             size={20}
-                            color={colors.accentGreen}
+                            color={colors.success}
                           />
                           <View style={styles.qtyPill}>
                             <Text style={styles.qtyPillText}>{item.amount}</Text>
@@ -746,6 +755,7 @@ export default function PlanoScreen() {
           )}
         </ScrollView>
       )}
+      </View>
 
       {/* Recipe Picker Modal */}
       <Modal
@@ -1071,11 +1081,11 @@ const createStyles = (colors: ThemeColors) =>
   palengkeBanner: {
     marginHorizontal: 18,
     marginBottom: 10,
-    backgroundColor: colors.accentGreenLight,
+    backgroundColor: colors.successSoft,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.successBorder,
     gap: 8,
   },
   palengkeBannerTop: {
@@ -1094,13 +1104,13 @@ const createStyles = (colors: ThemeColors) =>
   palengkeBannerLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: colors.accentGreenDark,
+    color: colors.successText,
     letterSpacing: 0.5,
   },
   palengkeBannerValue: {
     fontSize: 24,
     fontWeight: '800',
-    color: colors.accentGreenDark,
+    color: colors.success,
     marginTop: 2,
   },
   palengkeBannerLabelSecondary: {
@@ -1280,10 +1290,12 @@ const createStyles = (colors: ThemeColors) =>
   inPantryBadgeText: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.accentGreenDark,
+    color: colors.successText,
   },
   inPantryPill: {
-    backgroundColor: colors.accentGreenLight,
+    backgroundColor: colors.successSoft,
+    borderWidth: 1,
+    borderColor: colors.successBorder,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -1291,7 +1303,7 @@ const createStyles = (colors: ThemeColors) =>
   inPantryPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.accentGreenDark,
+    color: colors.successText,
   },
   modalBackdrop: {
     flex: 1,

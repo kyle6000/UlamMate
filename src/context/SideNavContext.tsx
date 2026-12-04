@@ -9,6 +9,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,6 +58,8 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, themeMode, setThemeMode } = useTheme();
+  const { width } = useWindowDimensions();
+  const drawerWidth = Math.min(width * 0.75, 400);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const drawerSlide = useRef(new Animated.Value(280)).current;
   const drawerBackdrop = useRef(new Animated.Value(0)).current;
@@ -133,6 +136,7 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
             style={[
               styles.drawerPanel,
               {
+                width: drawerWidth,
                 backgroundColor: colors.background,
                 borderLeftColor: colors.border,
                 paddingTop: insets.top + 18,
@@ -295,8 +299,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
   },
   drawerPanel: {
-    width: '78%',
-    maxWidth: 300,
     height: '100%',
     paddingHorizontal: 18,
     borderLeftWidth: 1,
