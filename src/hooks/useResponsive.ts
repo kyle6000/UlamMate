@@ -1,4 +1,4 @@
-import { Platform, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 
 const BASE_WIDTH = 375;
 const BASE_HEIGHT = 812;
@@ -68,9 +68,8 @@ export function useResponsive(): ResponsiveMetrics {
     isTabletPortrait,
     isTabletLandscape,
     numColumns,
-    horizontalPadding: isSmallPhone ? 14 : isTablet ? 24 : 18,
-    contentMaxWidth:
-      Platform.OS === 'web' && width > 768 ? Math.min(width, 960) : width,
+    horizontalPadding: isSmallPhone ? 14 : isTablet ? (width >= 900 ? 32 : 24) : 18,
+    contentMaxWidth: width,
     scale,
     moderateScale,
     vScale: (size: number) => Math.round(size * vClamped),

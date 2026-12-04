@@ -5,7 +5,6 @@ import {
   Platform,
   InteractionManager,
   Dimensions,
-  useWindowDimensions,
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -45,7 +44,6 @@ function RootLayoutContent() {
   const router = useRouter();
   const spotlightTargets = useSpotlightTargets();
   const { colors, isDark, isThemeLoaded } = useTheme();
-  const { width } = useWindowDimensions();
   const [checkingName, setCheckingName] = useState(true);
   const [userName, setUserName] = useState<string | null>(null);
   const [tourVisible, setTourVisible] = useState(false);
@@ -159,25 +157,12 @@ function RootLayoutContent() {
     router.navigate('/(tabs)' as any);
   }, [router]);
 
-  const isWebDesktopCentered = Platform.OS === 'web' && width > 768;
   const appReady = !checkingName && isThemeLoaded;
 
   return (
-    <View
-      style={[
-        styles.outerContainer,
-        { backgroundColor: isWebDesktopCentered ? colors.webOuterBg : colors.background },
-      ]}
-    >
+    <View style={[styles.appContainer, { backgroundColor: colors.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <View
-        style={[
-          styles.appContainer,
-          { backgroundColor: colors.background },
-          isWebDesktopCentered && styles.webDesktopFrame,
-        ]}
-      >
-        {!appReady ? (
+      {!appReady ? (
           <View style={[styles.loadingScreen, { backgroundColor: colors.background }]} />
         ) : !userName ? (
           <OnboardingFlow
@@ -224,7 +209,6 @@ function RootLayoutContent() {
             />
           </>
         )}
-      </View>
 
       {!splashDone && (
         <AnimatedPalayokSplash
@@ -252,22 +236,9 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  outerContainer: {
-    flex: 1,
-    width: '100%',
-  },
   appContainer: {
     flex: 1,
     width: '100%',
-  },
-  webDesktopFrame: {
-    maxWidth: 600,
-    alignSelf: 'center',
-    ...(Platform.OS === 'web'
-      ? {
-          boxShadow: '0 4px 24px rgba(40, 30, 20, 0.08)',
-        }
-      : {}),
   },
   loadingScreen: {
     flex: 1,
