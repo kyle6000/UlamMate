@@ -1,43 +1,74 @@
-<div align="center">
-  <img src="./assets/images/logo.png" alt="UlamMate Logo" width="120" style="border-radius: 24px;" />
-  <h1>UlamMate 🍲</h1>
-  <p><strong>Your offline-first Filipino cooking companion for beginners.</strong></p>
-  <p>No Wi-Fi. No accounts. Just straightforward, step-by-step Filipino <em>ulam</em> recipes right in your kitchen.</p>
+# 🍲 UlamMate
 
-  <p>
-    <img src="https://img.shields.io/badge/Platform-Android%20%7C%20-D95D39?style=flat-square" alt="Platform" />
-    <img src="https://img.shields.io/badge/Offline--First-100%25%20Local%20SQLite-4A7C59?style=flat-square" alt="Offline-First" />
-    <img src="https://img.shields.io/badge/Built%20With-Expo%20SDK%2058%20%2B%20TypeScript-1F2937?style=flat-square" alt="Tech Stack" />
-  </p>
-</div>
+**UlamMate** is an offline-first Filipino meal-decision, recipe, and weekly *palengke* planning mobile application designed to eliminate daily *"Anong ulam natin?"* stress. Built with React Native, Expo, TypeScript, and SQLite, it combines warm *Kusina* aesthetics with 60fps UI-thread animations, smart ingredient aggregation, and realistic Philippine wet-market price estimates.
 
 ---
 
-## ✨ Features
+## ✨ Key Features
 
-* **🎲 Decide For Me ("Pick My Ulam"):** Filter by budget (`Under ₱150`, `₱150–₱300`, `₱300+`), cooking time (`15m`, `30m`, `45m+`), or skill level (`Zero Experience`, `Beginner`, `Confident`) and get an instant dish recommendation.
-* **🧺 What's in My Kitchen (Pantry Matcher):** Select the ingredients you already have on hand to find matching Filipino dishes and see what's missing.
-* **⏱️ Beginner-Friendly Cooking Mode:** Step-by-step instructions paired with built-in countdown timers, sensory cues (*"sauté until onions are translucent"*), and troubleshooting tips if something goes wrong.
-* **📖 Cooking Basics Guide:** Quick offline reference cards for kitchen fundamentals (measuring, knife prep, rice-to-water ratios, and pantry staples).
-* **📴 Zero Network Dependencies:** All 35 authentic Filipino recipes, icons, and guides are bundled locally and seeded into SQLite on first launch.
-
----
-
-## 📸 Screenshots
-
-| Home (35 Dishes) | Pantry Matcher | Cooking Mode & Timers | Kitchen Skills | About UlamMate |
-| :---: | :---: | :---: | :---: | :---: |
-| <img src="./docs/screenshots/home.png" width="180" alt="Home Screen" /> | <img src="./docs/screenshots/pantry.png" width="180" alt="Pantry Matcher" /> | <img src="./docs/screenshots/cook.png" width="180" alt="Cooking Mode" /> | <img src="./docs/screenshots/skills.png" width="180" alt="Kitchen Skills" /> | <img src="./docs/screenshots/about.png" width="180" alt="About Screen" /> |
+* **🎬 3-Stage 60fps Launch & Guided Tour**
+  * Seamless native-to-UI-thread **60fps animated Palayok splash** (`react-native-reanimated`), followed by a welcome screen, personalized onboarding (name, cooking skill, and budget preference), and an interactive 5-step **Spotlight Tour**.
+* **🏠 Kusina Home Dashboard**
+  * **Time-Aware Filipino Greetings:** Updates automatically across the day (*Magandang umaga* at 6:00 AM, *Magandang hapon* at 2:00 PM, *Magandang gabi* at 6:00 PM).
+  * **Daily Featured Ulam & Kusina Activity:** Highlights a time-appropriate dish pick alongside an interactive cooking log chart.
+* **🎲 `#Decide` — Zero-Stress Ulam Picker**
+  * Browse **35+ authentic Filipino recipes** with instant quick filters (**Budget**, **Prep Time**, and **Skill Level**) or spin the **Zero-Stress Picker** when you want the app to choose for you.
+* **🧺 `#Pantry` Match**
+  * Tap the ingredients you already have in your kitchen to immediately discover which *ulam* recipes you can cook right now.
+* **📅 `#Plano` & Smart `Palengke List`**
+  * **7-Day Meal & Baon Planner:** Plan *Almusal*, *Tanghalian*, and *Hapunan* across the week or auto-fill a balanced menu in one tap.
+  * **Auto-Aggregated Palengke List:** Merges duplicate ingredients across planned dishes into practical wet-market units (`pcs`, `g`, `kg`, `tali`, `pack`, `whole bulb`), deducts items already in your Pantry, estimates costs in PHP (`~₱`), and live-decrements remaining items down to `0` as you shop.
+* **❤️ `#Favorites` & Cooking Mode**
+  * Save go-to dishes, track your cooking history, follow step-by-step instructions with built-in timers, and view local ingredient substitutes.
+* **🔔 Dish-Specific Daily Meal Reminders**
+  * Schedules local notifications with real dish picks at **6:00 AM (Almusal)**, **12:00 PM (Tanghalian)**, and **6:00 PM (Hapunan)**.
+* **🌗 Warm Kusina Light & Dark Mode**
+  * Switch seamlessly between a warm cream *Kusina* Light Mode (`#FAF6F0`) and an espresso Dark Mode (`#151210`) accented with terracotta (`#E05A2B`) and high-contrast neon green (`#39FF88`).
+* **📱 Full Multi-Device Responsiveness**
+  * Fluid full-bleed layouts across compact and large phones (portrait-locked) as well as tablets and wide screens (portrait & landscape multi-column grids and two-pane views).
 
 ---
 
 ## 🛠️ Tech Stack
 
-* **Framework:** React Native + Expo (SDK 58 / TypeScript)
-* **Local Database:** `expo-sqlite` (automatic first-launch migration from bundled JSON)
-* **User State & Bookmarks:** `@react-native-async-storage/async-storage`
-* **Navigation:** Expo Router (file-based tab & stack navigation)
-* **Build Pipeline:** EAS Build (`preview` APK profile)
+* **Framework:** React Native & Expo (SDK 53) with Expo Router
+* **Language:** TypeScript
+* **Local Database:** `expo-sqlite` (100% offline-first storage for recipes, meal plans, pantry items, checklists, and cooking logs)
+* **Animations:** `react-native-reanimated` (60fps native UI-thread animations)
+* **Device & Notifications:** `expo-notifications`, `expo-screen-orientation`, `expo-device`, `expo-image`, `expo-splash-screen`
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+* Node.js (LTS)
+* Android Studio / Android Emulator, or a physical Android device with USB Debugging enabled
+
+### Installation & Local Development
+
+1. **Clone the repository:**
+   ```bash
+   git clone [https://github.com/isoldexyz/UlamMate.git](https://github.com/isoldexyz/UlamMate.git)
+   cd UlamMate
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Start the Expo development server:**
+   ```bash
+   npx expo start
+   ```
+   * Press **`a`** to launch on a connected Android device or emulator.
+   * Press **`w`** to preview in the browser.
+
+4. **Build an Android Preview APK (EAS):**
+   ```bash
+   eas build -p android --profile preview
+   ```
 
 ---
 
@@ -45,17 +76,22 @@
 
 ```text
 UlamMate/
-├── app/                  # Expo Router screens & tab layouts
-├── assets/
-│   ├── data/             # Bundled recipes.json & basics.json
-│   ├── icon.jpg          # App icon & header mascot
-│   └── splash-icon.jpg   # Terracotta (#D95D39) splash screen
-├── docs/
-│   └── screenshots/      # App screenshots for README
+├── app/                     # Expo Router screens & tab navigation
+│   ├── (tabs)/              # Decide, Pantry, Kusina (Home), Plano, Favorites
+│   └── _layout.tsx          # Root layout, theme provider, splash & orientation setup
+├── assets/                  # Palayok mascot icons, splash artwork & dish imagery
 ├── src/
-│   ├── components/       # Reusable UI cards, filters, & timer widgets
-│   ├── db/               # SQLite initialization & migration helpers
-│   └── types/            # TypeScript interfaces for recipes & steps
-├── app.json              # Expo app & icon configuration
-├── eas.json              # EAS Build profiles (APK / production)
+│   ├── components/          # AnimatedPalayokSplash, SpotlightTour, SideNav, OnboardingFlow, Charts
+│   ├── context/             # ThemeContext & reactive user profile state
+│   ├── db/                  # SQLite schema, seed recipes & async query helpers
+│   ├── theme/               # Warm Kusina Light & Dark Mode color tokens
+│   └── utils/               # Palengke unit aggregator, PHP price estimator & notification scheduler
+├── app.json                 # Expo configuration, icons & splash settings
 └── package.json
+```
+
+---
+
+## 👤 Author
+
+**Kyle Franco T. Benjamin** (`@isoldexyz`)
