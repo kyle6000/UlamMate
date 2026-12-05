@@ -211,6 +211,11 @@ export default function DecideScreen() {
     );
   }, [recipes, selectedBudget, selectedTime, selectedSkill, searchQuery]);
 
+  const displayedRecipes = useMemo(
+    () => (isLoading && recipes.length === 0 ? [] : filteredRecipes),
+    [isLoading, recipes.length, filteredRecipes]
+  );
+
   const hasActiveFiltersOrSearch =
     selectedBudget !== 'all' ||
     selectedTime !== 'all' ||
@@ -339,7 +344,7 @@ export default function DecideScreen() {
               <Text style={styles.pickerPillText}>ZERO-STRESS PICKER</Text>
             </Animated.View>
             <Text style={styles.dishesMatchText}>
-              {isLoading ? 'Loading dishes…' : `${filteredRecipes.length} dishes match`}
+              {isLoading && recipes.length === 0 ? 'Loading dishes…' : `${displayedRecipes.length} dishes match`}
             </Text>
           </View>
 
@@ -460,7 +465,7 @@ export default function DecideScreen() {
       {/* Section Title */}
       <View style={[styles.listHeaderRow, { paddingHorizontal: horizontalPadding }]}>
         <Text style={styles.listHeaderTitle}>
-          Everyday Ulam Ideas ({isLoading ? '…' : filteredRecipes.length})
+          Everyday Ulam Ideas ({isLoading && recipes.length === 0 ? '…' : displayedRecipes.length})
         </Text>
       </View>
 
@@ -495,7 +500,7 @@ export default function DecideScreen() {
           numColumns={numColumns}
           style={styles.container}
           contentContainerStyle={[styles.contentContainer, { paddingBottom: contentPaddingBottom }]}
-          data={isLoading && recipes.length === 0 ? [] : filteredRecipes}
+          data={displayedRecipes}
           keyExtractor={(item) => item.id}
           renderItem={renderRecipeItem}
           ListHeaderComponent={listHeader}
@@ -515,9 +520,9 @@ export default function DecideScreen() {
               </View>
             ) : null
           }
-          initialNumToRender={Platform.OS === 'web' ? 50 : 8}
-          maxToRenderPerBatch={10}
-          windowSize={11}
+          initialNumToRender={Math.max(displayedRecipes.length, 50)}
+          maxToRenderPerBatch={20}
+          windowSize={21}
           removeClippedSubviews={false}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"

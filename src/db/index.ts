@@ -333,8 +333,15 @@ export interface RecipeQueryFilters {
   searchQuery?: string;
 }
 
-const isWildcardFilter = (val: string | undefined, anyLabel: string): boolean =>
-  !val || val === 'all' || val === anyLabel;
+const isWildcardFilter = (val: string | undefined, anyLabel: string): boolean => {
+  if (!val) return true;
+  const normalized = val.trim().toLowerCase();
+  return (
+    normalized === '' ||
+    normalized === 'all' ||
+    normalized === anyLabel.toLowerCase()
+  );
+};
 
 export function matchesRecipeFilters(
   r: Recipe,
