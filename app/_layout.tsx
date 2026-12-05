@@ -15,7 +15,13 @@ import * as Updates from 'expo-updates';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Device from 'expo-device';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { initDatabase, getUserName, saveUserName } from '../src/db';
+import {
+  initDatabase,
+  getUserName,
+  saveUserName,
+  getHasCompletedOnboarding,
+  setHasCompletedOnboarding,
+} from '../src/db';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import {
   OnboardingFlow,
@@ -46,6 +52,7 @@ function RootLayoutContent() {
   const { colors, isDark, isThemeLoaded } = useTheme();
   const [checkingName, setCheckingName] = useState(true);
   const [userName, setUserName] = useState<string | null>(null);
+  const [hasCompletedOnboarding, setHasCompletedOnboardingState] = useState(false);
   const [tourVisible, setTourVisible] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
 
@@ -95,9 +102,15 @@ function RootLayoutContent() {
 
       try {
         await initDatabase();
-        const saved = await getUserName();
+        const [saved, completed] = await Promise.all([
+          getUserName(),
+          getHasCompletedOnboarding(),
+        ]);
         if (saved && saved.trim().length > 0) {
           setUserName(saved.trim());
+          setHasCompletedOnboardingState(true);
+        } else {
+          setHasCompletedOnboardingState(completed);
         }
       } catch (err) {
         console.warn('Failed to initialize app:', err);
@@ -125,8 +138,12 @@ function RootLayoutContent() {
         // ignore
       }
     }
-    await saveUserName(cleaned).catch(() => {});
+    await Promise.all([
+      saveUserName(cleaned).catch(() => {}),
+      setHasCompletedOnboarding(true).catch(() => {}),
+    ]);
     setUserName(cleaned);
+    setHasCompletedOnboardingState(true);
     setTourVisible(true);
     InteractionManager.runAfterInteractions(() => {
       AsyncStorage.setItem(ONBOARDING_PREFS_KEY, JSON.stringify(preferences)).catch(() => {});
@@ -134,8 +151,12 @@ function RootLayoutContent() {
   };
 
   const handleOnboardingSkip = async () => {
-    await saveUserName('Chef');
+    await Promise.all([
+      saveUserName('Chef').catch(() => {}),
+      setHasCompletedOnboarding(true).catch(() => {}),
+    ]);
     setUserName('Chef');
+    setHasCompletedOnboardingState(true);
   };
 
   const handleTourStepFocus = useCallback(
@@ -164,7 +185,7 @@ function RootLayoutContent() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {!appReady ? (
           <View style={[styles.loadingScreen, { backgroundColor: colors.background }]} />
-        ) : !userName ? (
+        ) : !userName || !hasCompletedOnboarding ? (
           <OnboardingFlow
             onComplete={handleOnboardingComplete}
             onSkip={handleOnboardingSkip}

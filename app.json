@@ -15,6 +15,7 @@
                  "android": {
                                  "package": "com.ulammate.app",
                                  "versionCode": 3,
+                                 "allowBackup": false,
                                  "backgroundColor": "#FAF6F0",
                                  "adaptiveIcon": {
                                                       "foregroundImage": "./assets/android-icon-foreground.png",

@@ -29,6 +29,7 @@ const STORAGE_KEYS = {
   PALENGKE_CHECKLIST: 'ulammate_palengke_checklist_v1',
   ONBOARDING_PREFS: 'ulammate_onboarding_prefs_v1',
   THEME_MODE: 'ulammate_theme_mode_v1',
+  HAS_COMPLETED_ONBOARDING: 'ulammate_has_completed_onboarding_v1',
 };
 
 // Common pantry staples default selected for convenient onboarding
@@ -45,6 +46,51 @@ export const DEFAULT_PANTRY_STAPLES = [
 let sqliteDb: any = null;
 let isInitialized = false;
 let initPromise: Promise<void> | null = null;
+
+type DbReadyListener = (ready: boolean) => void;
+const dbReadyListeners = new Set<DbReadyListener>();
+
+export function isDatabaseReady(): boolean {
+  return isInitialized;
+}
+
+export function useDbReady(): boolean {
+  const [ready, setReady] = useState<boolean>(isInitialized);
+
+  useEffect(() => {
+    if (isInitialized) {
+      setReady(true);
+      return;
+    }
+
+    let active = true;
+    const listener: DbReadyListener = (val) => {
+      if (active) setReady(val);
+    };
+    dbReadyListeners.add(listener);
+
+    initDatabase().then(() => {
+      if (active) setReady(true);
+    });
+
+    return () => {
+      active = false;
+      dbReadyListeners.delete(listener);
+    };
+  }, []);
+
+  return ready;
+}
+
+function notifyDbReady(): void {
+  dbReadyListeners.forEach((listener) => {
+    try {
+      listener(true);
+    } catch (e) {
+      console.warn('Error in dbReady listener:', e);
+    }
+  });
+}
 
 /**
  * Initializes database asynchronously.
@@ -138,7 +184,11 @@ export async function initDatabase(): Promise<void> {
           ['schema_version']
         )) as { value: string } | null;
 
-        if (!versionRow || versionRow.value !== '2.2') {
+        const countRow = (await sqliteDb.getFirstAsync(
+          'SELECT COUNT(*) as cnt FROM recipes'
+        )) as { cnt: number } | null;
+
+        if (!versionRow || versionRow.value !== '2.2' || !countRow || countRow.cnt === 0) {
           const recipes: Recipe[] = recipesData.recipes as unknown as Recipe[];
           await sqliteDb.withTransactionAsync(async () => {
             for (const r of recipes) {
@@ -150,20 +200,20 @@ export async function initDatabase(): Promise<void> {
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                   r.id,
-                  r.title,
-                  r.subtitle,
-                  r.category,
-                  r.budgetTier,
-                  r.estimatedCostPhp,
-                  r.prepTimeMins,
-                  r.cookTimeMins,
-                  r.totalTimeMins,
-                  r.timeBucket,
-                  r.skillLevel,
-                  r.servings,
-                  r.accentColor,
-                  r.iconName,
-                  r.whyItFits,
+                  r.title ?? '',
+                  r.subtitle ?? '',
+                  r.category ?? '',
+                  r.budgetTier ?? '₱',
+                  r.estimatedCostPhp ?? 0,
+                  r.prepTimeMins ?? 0,
+                  r.cookTimeMins ?? 0,
+                  r.totalTimeMins ?? 0,
+                  r.timeBucket ?? '',
+                  r.skillLevel ?? 'Beginner',
+                  r.servings ?? 1,
+                  r.accentColor ?? '',
+                  r.iconName ?? '',
+                  r.whyItFits ?? '',
                   JSON.stringify(r),
                 ]
               );
@@ -180,20 +230,8 @@ export async function initDatabase(): Promise<void> {
       }
     }
 
-    // Ensure default pantry items exist in AsyncStorage on initial run
-    try {
-      const existingPantry = await AsyncStorage.getItem(STORAGE_KEYS.PANTRY_ITEMS);
-      if (!existingPantry) {
-        await AsyncStorage.setItem(
-          STORAGE_KEYS.PANTRY_ITEMS,
-          JSON.stringify(DEFAULT_PANTRY_STAPLES)
-        );
-      }
-    } catch {
-      // ignore
-    }
-
     isInitialized = true;
+    notifyDbReady();
   })();
 
   return initPromise;
@@ -288,28 +326,172 @@ export async function addCustomIngredientsToPantry(
   return addedItems;
 }
 
+export interface RecipeQueryFilters {
+  budget?: string;
+  time?: string;
+  skill?: string;
+  searchQuery?: string;
+}
+
+const isWildcardFilter = (val: string | undefined, anyLabel: string): boolean =>
+  !val || val === 'all' || val === anyLabel;
+
+export function matchesRecipeFilters(
+  r: Recipe,
+  filters?: RecipeQueryFilters
+): boolean {
+  if (!filters) return true;
+
+  const { budget, time, skill, searchQuery } = filters;
+
+  if (!isWildcardFilter(budget, 'Any Budget')) {
+    const tier = r.budgetTier ?? '';
+    if (budget === 'Under ₱150' && tier !== '₱') return false;
+    if (budget === '₱150 - ₱300' && tier !== '₱₱') return false;
+    if (budget === '₱300+' && tier !== '₱₱₱') return false;
+  }
+
+  if (!isWildcardFilter(time, 'Any Time')) {
+    const total = r.totalTimeMins ?? 0;
+    const bucket = r.timeBucket ?? '';
+    if (time === 'Under 20 mins' && !(total <= 20 || bucket === '15 mins')) {
+      return false;
+    }
+    if (
+      time === '25-35 mins' &&
+      !((total > 20 && total <= 35) || bucket === '30 mins')
+    ) {
+      return false;
+    }
+    if (time === '45+ mins' && !(total > 35 || bucket === '45+ mins')) {
+      return false;
+    }
+  }
+
+  if (!isWildcardFilter(skill, 'Any Skill')) {
+    const level = r.skillLevel ?? '';
+    if (skill === 'Beginner' && !(level === 'Beginner' || level === 'Zero Experience')) {
+      return false;
+    }
+    if (skill === 'Confident' && level !== 'Confident') {
+      return false;
+    }
+  }
+
+  const q = (searchQuery ?? '').trim().toLowerCase();
+  if (q.length > 0) {
+    const haystack = [
+      r.title ?? '',
+      r.subtitle ?? '',
+      r.category ?? '',
+      r.whyItFits ?? '',
+      r.skillLevel ?? '',
+      r.budgetTier ?? '',
+      ...(r.ingredients ?? []).map((ing) => ing?.name ?? ''),
+    ]
+      .join(' ')
+      .toLowerCase();
+    if (!haystack.includes(q)) return false;
+  }
+
+  return true;
+}
+
+/**
+ * Returns built-in + custom recipes matching the given filters.
+ * Uses COALESCE-guarded SQLite queries on native and identical in-memory filtering on web/fallback.
+ */
+export async function queryRecipes(filters?: RecipeQueryFilters): Promise<Recipe[]> {
+  await initDatabase();
+  const custom = (await getCustomRecipes()).filter((r) =>
+    matchesRecipeFilters(r, filters)
+  );
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      const whereClauses: string[] = [];
+      const params: any[] = [];
+
+      if (filters && !isWildcardFilter(filters.budget, 'Any Budget')) {
+        if (filters.budget === 'Under ₱150') {
+          whereClauses.push("COALESCE(budgetTier, '') = ?");
+          params.push('₱');
+        } else if (filters.budget === '₱150 - ₱300') {
+          whereClauses.push("COALESCE(budgetTier, '') = ?");
+          params.push('₱₱');
+        } else if (filters.budget === '₱300+') {
+          whereClauses.push("COALESCE(budgetTier, '') = ?");
+          params.push('₱₱₱');
+        }
+      }
+
+      if (filters && !isWildcardFilter(filters.time, 'Any Time')) {
+        if (filters.time === 'Under 20 mins') {
+          whereClauses.push(
+            "(COALESCE(totalTimeMins, 0) <= 20 OR COALESCE(timeBucket, '') = '15 mins')"
+          );
+        } else if (filters.time === '25-35 mins') {
+          whereClauses.push(
+            "((COALESCE(totalTimeMins, 0) > 20 AND COALESCE(totalTimeMins, 0) <= 35) OR COALESCE(timeBucket, '') = '30 mins')"
+          );
+        } else if (filters.time === '45+ mins') {
+          whereClauses.push(
+            "(COALESCE(totalTimeMins, 0) > 35 OR COALESCE(timeBucket, '') = '45+ mins')"
+          );
+        }
+      }
+
+      if (filters && !isWildcardFilter(filters.skill, 'Any Skill')) {
+        if (filters.skill === 'Beginner') {
+          whereClauses.push(
+            "COALESCE(skillLevel, '') IN ('Beginner', 'Zero Experience')"
+          );
+        } else if (filters.skill === 'Confident') {
+          whereClauses.push("COALESCE(skillLevel, '') = 'Confident'");
+        }
+      }
+
+      const sql =
+        whereClauses.length > 0
+          ? `SELECT dataJson FROM recipes WHERE ${whereClauses.join(' AND ')}`
+          : 'SELECT dataJson FROM recipes';
+
+      const rows = (await sqliteDb.getAllAsync(sql, params)) as {
+        dataJson: string;
+      }[];
+
+      if (rows && rows.length > 0) {
+        const builtIn = rows
+          .map((r) => JSON.parse(r.dataJson) as Recipe)
+          .filter((r) => matchesRecipeFilters(r, { searchQuery: filters?.searchQuery }));
+        return [...custom, ...builtIn];
+      }
+
+      // If filters are active and SQLite legitimately matched 0 rows, verify table isn't empty
+      if (whereClauses.length > 0) {
+        const totalRow = (await sqliteDb.getFirstAsync(
+          'SELECT COUNT(*) as cnt FROM recipes'
+        )) as { cnt: number } | null;
+        if (totalRow && totalRow.cnt > 0) {
+          return custom;
+        }
+      }
+    } catch (e) {
+      console.warn('SQLite queryRecipes fallback:', e);
+    }
+  }
+
+  const builtIn = (recipesData.recipes as unknown as Recipe[]).filter((r) =>
+    matchesRecipeFilters(r, filters)
+  );
+  return [...custom, ...builtIn];
+}
+
 /**
  * Returns all built-in + custom user recipes
  */
 export async function getAllRecipes(): Promise<Recipe[]> {
-  await initDatabase();
-  const custom = await getCustomRecipes();
-
-  if (sqliteDb && Platform.OS !== 'web') {
-    try {
-      const rows = (await sqliteDb.getAllAsync('SELECT dataJson FROM recipes')) as {
-        dataJson: string;
-      }[];
-      if (rows && rows.length > 0) {
-        const builtIn = rows.map((r) => JSON.parse(r.dataJson) as Recipe);
-        return [...custom, ...builtIn];
-      }
-    } catch (e) {
-      console.warn('SQLite query fallback:', e);
-    }
-  }
-
-  return [...custom, ...(recipesData.recipes as unknown as Recipe[])];
+  return queryRecipes();
 }
 
 /**
@@ -605,6 +787,53 @@ export async function saveUserName(name: string): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEYS.USER_NAME, trimmed);
 }
 
+export async function getHasCompletedOnboarding(): Promise<boolean> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      const row = (await sqliteDb.getFirstAsync(
+        'SELECT value FROM system_meta WHERE key = ?',
+        ['has_completed_onboarding']
+      )) as { value: string } | null;
+      if (row) {
+        return row.value === 'true';
+      }
+    } catch (e) {
+      console.warn('SQLite get hasCompletedOnboarding error:', e);
+    }
+  }
+
+  try {
+    const val = await AsyncStorage.getItem(STORAGE_KEYS.HAS_COMPLETED_ONBOARDING);
+    return val === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export async function setHasCompletedOnboarding(completed: boolean): Promise<void> {
+  await initDatabase();
+  const str = completed ? 'true' : 'false';
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.runAsync(
+        'INSERT OR REPLACE INTO system_meta (key, value) VALUES (?, ?)',
+        ['has_completed_onboarding', str]
+      );
+    } catch (e) {
+      console.warn('SQLite save hasCompletedOnboarding error:', e);
+    }
+  }
+
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.HAS_COMPLETED_ONBOARDING, str);
+  } catch {
+    // ignore
+  }
+}
+
 export type PersistedThemeMode = 'system' | 'light' | 'dark';
 
 export async function getThemeMode(): Promise<PersistedThemeMode | null> {
@@ -686,9 +915,7 @@ export async function getUserPantryItemIds(): Promise<string[]> {
       const rows = (await sqliteDb.getAllAsync(
         'SELECT itemId FROM pantry_user_items'
       )) as { itemId: string }[];
-      if (rows && rows.length > 0) {
-        return rows.map((r) => r.itemId);
-      }
+      return rows ? rows.map((r) => r.itemId) : [];
     } catch (e) {
       console.warn('SQLite pantry items error:', e);
     }
@@ -696,9 +923,9 @@ export async function getUserPantryItemIds(): Promise<string[]> {
 
   try {
     const json = await AsyncStorage.getItem(STORAGE_KEYS.PANTRY_ITEMS);
-    return json ? JSON.parse(json) : DEFAULT_PANTRY_STAPLES;
+    return json ? JSON.parse(json) : [];
   } catch {
-    return DEFAULT_PANTRY_STAPLES;
+    return [];
   }
 }
 

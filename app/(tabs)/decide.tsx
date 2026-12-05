@@ -21,7 +21,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Recipe } from '../../src/types';
 import {
-  getAllRecipes,
+  queryRecipes,
+  matchesRecipeFilters,
+  useDbReady,
   useBookmarks,
 } from '../../src/db';
 import { RecipeCard } from '../../src/components/RecipeCard';
@@ -30,6 +32,26 @@ import { ThemeColors } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { HamburgerMenuButton } from '../../src/context/SideNavContext';
 import { useResponsive } from '../../src/hooks/useResponsive';
+
+const BUDGET_OPTIONS = [
+  { value: 'all', label: 'Any Budget' },
+  { value: 'Under ₱150', label: 'Under ₱150' },
+  { value: '₱150 - ₱300', label: '₱150 - ₱300' },
+  { value: '₱300+', label: '₱300+' },
+];
+
+const TIME_OPTIONS = [
+  { value: 'all', label: 'Any Time' },
+  { value: 'Under 20 mins', label: 'Under 20 mins' },
+  { value: '25-35 mins', label: '25-35 mins' },
+  { value: '45+ mins', label: '45+ mins' },
+];
+
+const SKILL_OPTIONS = [
+  { value: 'all', label: 'Any Skill' },
+  { value: 'Beginner', label: 'Beginner' },
+  { value: 'Confident', label: 'Confident' },
+];
 
 if (
   Platform.OS === 'android' &&
@@ -44,6 +66,7 @@ export default function DecideScreen() {
   const { isSmallPhone, horizontalPadding, numColumns } = useResponsive();
   const { colors, shadows } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const isDbReady = useDbReady();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { bookmarks, toggleBookmark: handleToggleBookmark } = useBookmarks();
@@ -53,10 +76,10 @@ export default function DecideScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<TextInput>(null);
 
-  // Filters
-  const [selectedBudget, setSelectedBudget] = useState<string>('Any Budget');
-  const [selectedTime, setSelectedTime] = useState<string>('Any Time');
-  const [selectedSkill, setSelectedSkill] = useState<string>('Any Skill');
+  // Filters (strictly initialized to 'all' — decoupled from onboarding preferences)
+  const [selectedBudget, setSelectedBudget] = useState<string>('all');
+  const [selectedTime, setSelectedTime] = useState<string>('all');
+  const [selectedSkill, setSelectedSkill] = useState<string>('all');
 
   // Decide For Me Modal state
   const [decideModalVisible, setDecideModalVisible] = useState(false);
@@ -105,16 +128,22 @@ export default function DecideScreen() {
   }, []);
 
   const loadData = useCallback(async () => {
+    if (!isDbReady) return;
     try {
-      const allRecipes = await getAllRecipes();
-      setRecipes(allRecipes);
+      const matched = await queryRecipes({
+        budget: selectedBudget,
+        time: selectedTime,
+        skill: selectedSkill,
+        searchQuery,
+      });
+      setRecipes(matched);
     } catch (e) {
       console.warn('Error loading recipes:', e);
     } finally {
       setIsLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [isDbReady, selectedBudget, selectedTime, selectedSkill, searchQuery]);
 
   useEffect(() => {
     loadData();
@@ -172,67 +201,27 @@ export default function DecideScreen() {
   };
 
   const filteredRecipes = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
-    return recipes.filter((r) => {
-      // Budget filter
-      let matchBudget = true;
-      if (selectedBudget === 'Under ₱150') matchBudget = r.budgetTier === '₱';
-      else if (selectedBudget === '₱150 - ₱300') matchBudget = r.budgetTier === '₱₱';
-      else if (selectedBudget === '₱300+') matchBudget = r.budgetTier === '₱₱₱';
-
-      // Time filter
-      let matchTime = true;
-      if (selectedTime === 'Under 20 mins') {
-        matchTime = r.totalTimeMins <= 20 || r.timeBucket === '15 mins';
-      } else if (selectedTime === '25-35 mins') {
-        matchTime =
-          (r.totalTimeMins > 20 && r.totalTimeMins <= 35) ||
-          r.timeBucket === '30 mins';
-      } else if (selectedTime === '45+ mins') {
-        matchTime = r.totalTimeMins > 35 || r.timeBucket === '45+ mins';
-      }
-
-      // Skill filter
-      let matchSkill = true;
-      if (selectedSkill === 'Beginner') {
-        matchSkill = r.skillLevel === 'Beginner' || r.skillLevel === 'Zero Experience';
-      } else if (selectedSkill === 'Confident') {
-        matchSkill = r.skillLevel === 'Confident';
-      }
-
-      // Search query filter — matches dish title, subtitle, category, whyItFits, ingredients, skill, budget
-      let matchSearch = true;
-      if (q.length > 0) {
-        const haystack = [
-          r.title ?? '',
-          r.subtitle ?? '',
-          r.category ?? '',
-          r.whyItFits ?? '',
-          r.skillLevel ?? '',
-          r.budgetTier ?? '',
-          ...(r.ingredients ?? []).map((ing) => ing?.name ?? ''),
-        ]
-          .join(' ')
-          .toLowerCase();
-        matchSearch = haystack.includes(q);
-      }
-
-      return matchBudget && matchTime && matchSkill && matchSearch;
-    });
+    return recipes.filter((r) =>
+      matchesRecipeFilters(r, {
+        budget: selectedBudget,
+        time: selectedTime,
+        skill: selectedSkill,
+        searchQuery,
+      })
+    );
   }, [recipes, selectedBudget, selectedTime, selectedSkill, searchQuery]);
 
   const hasActiveFiltersOrSearch =
-    selectedBudget !== 'Any Budget' ||
-    selectedTime !== 'Any Time' ||
-    selectedSkill !== 'Any Skill' ||
+    selectedBudget !== 'all' ||
+    selectedTime !== 'all' ||
+    selectedSkill !== 'all' ||
     searchQuery.trim().length > 0;
 
   const clearAllFilters = () => {
     setSearchQuery('');
-    setSelectedBudget('Any Budget');
-    setSelectedTime('Any Time');
-    setSelectedSkill('Any Skill');
+    setSelectedBudget('all');
+    setSelectedTime('all');
+    setSelectedSkill('all');
     searchInputRef.current?.blur();
   };
 
@@ -399,16 +388,16 @@ export default function DecideScreen() {
           contentContainerStyle={[styles.filterPillScroll, { paddingHorizontal: horizontalPadding }]}
           keyboardShouldPersistTaps="handled"
         >
-          {['Any Budget', 'Under ₱150', '₱150 - ₱300', '₱300+'].map((opt) => {
-            const active = selectedBudget === opt;
+          {BUDGET_OPTIONS.map((opt) => {
+            const active = selectedBudget === opt.value;
             return (
               <TouchableOpacity
-                key={opt}
-                onPress={() => handleSelectBudget(opt)}
+                key={opt.value}
+                onPress={() => handleSelectBudget(opt.value)}
                 style={[styles.pill, active && styles.budgetPillActive]}
               >
                 <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                  {opt}
+                  {opt.label}
                 </Text>
               </TouchableOpacity>
             );
@@ -421,16 +410,16 @@ export default function DecideScreen() {
           contentContainerStyle={[styles.filterPillScroll, { paddingHorizontal: horizontalPadding }]}
           keyboardShouldPersistTaps="handled"
         >
-          {['Any Time', 'Under 20 mins', '25-35 mins', '45+ mins'].map((opt) => {
-            const active = selectedTime === opt;
+          {TIME_OPTIONS.map((opt) => {
+            const active = selectedTime === opt.value;
             return (
               <TouchableOpacity
-                key={opt}
-                onPress={() => handleSelectTime(opt)}
+                key={opt.value}
+                onPress={() => handleSelectTime(opt.value)}
                 style={[styles.pill, active && styles.timePillActive]}
               >
                 <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                  {opt}
+                  {opt.label}
                 </Text>
               </TouchableOpacity>
             );
@@ -443,16 +432,16 @@ export default function DecideScreen() {
           contentContainerStyle={[styles.filterPillScroll, { paddingHorizontal: horizontalPadding }]}
           keyboardShouldPersistTaps="handled"
         >
-          {['Any Skill', 'Beginner', 'Confident'].map((opt) => {
-            const active = selectedSkill === opt;
+          {SKILL_OPTIONS.map((opt) => {
+            const active = selectedSkill === opt.value;
             return (
               <TouchableOpacity
-                key={opt}
-                onPress={() => handleSelectSkill(opt)}
+                key={opt.value}
+                onPress={() => handleSelectSkill(opt.value)}
                 style={[styles.pill, active && styles.skillPillActive]}
               >
                 <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                  {opt}
+                  {opt.label}
                 </Text>
               </TouchableOpacity>
             );
@@ -529,7 +518,7 @@ export default function DecideScreen() {
           initialNumToRender={Platform.OS === 'web' ? 50 : 8}
           maxToRenderPerBatch={10}
           windowSize={11}
-          removeClippedSubviews={Platform.OS !== 'web'}
+          removeClippedSubviews={false}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={
@@ -564,6 +553,7 @@ const createStyles = (colors: ThemeColors) =>
     flex: 1,
   },
   contentContainer: {
+    flexGrow: 1,
     paddingBottom: 100,
   },
   header: {
