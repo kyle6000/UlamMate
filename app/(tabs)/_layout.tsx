@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
@@ -7,6 +7,48 @@ import { useBookmarks } from '../../src/db';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useSpotlightTargets } from '../../src/context/SpotlightContext';
 import { SpotlightTargetKey } from '../../src/components/onboarding/SpotlightTour';
+
+interface SpotlightTabButtonProps {
+  targetRef?: React.RefObject<any>;
+  onPress?: any;
+  onLongPress?: any;
+  accessibilityRole?: any;
+  accessibilityState?: any;
+  accessibilityLabel?: any;
+  testID?: string;
+  style?: any;
+  children?: React.ReactNode;
+}
+
+const SpotlightTabButton = React.memo<SpotlightTabButtonProps>(
+  ({
+    targetRef,
+    onPress,
+    onLongPress,
+    accessibilityRole,
+    accessibilityState,
+    accessibilityLabel,
+    testID,
+    style,
+    children,
+  }) => (
+    <View ref={targetRef} collapsable={false} style={{ flex: 1 }}>
+      <Pressable
+        onPress={onPress}
+        onLongPress={onLongPress}
+        accessibilityRole={accessibilityRole}
+        accessibilityState={accessibilityState}
+        accessibilityLabel={accessibilityLabel}
+        testID={testID}
+        style={style}
+      >
+        {children}
+      </Pressable>
+    </View>
+  )
+);
+
+SpotlightTabButton.displayName = 'SpotlightTabButton';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
@@ -17,29 +59,17 @@ export default function TabLayout() {
   const spotlightTargets = useSpotlightTargets();
   const bookmarkCount = bookmarks.length > 0 ? bookmarks.length : undefined;
 
-  const makeSpotlightTabButton = (targetKey: SpotlightTargetKey) => {
-    return function SpotlightTabButton(props: any) {
-      return (
-        <View
-          ref={spotlightTargets?.[targetKey]}
-          collapsable={false}
-          style={{ flex: 1 }}
-        >
-          <Pressable
-            onPress={props.onPress}
-            onLongPress={props.onLongPress}
-            accessibilityRole={props.accessibilityRole}
-            accessibilityState={props.accessibilityState}
-            accessibilityLabel={props.accessibilityLabel}
-            testID={props.testID}
-            style={props.style}
-          >
-            {props.children}
-          </Pressable>
-        </View>
-      );
-    };
-  };
+  const makeSpotlightTabButton = useCallback(
+    (targetKey: SpotlightTargetKey) => {
+      function TabBarButton(props: any) {
+        return (
+          <SpotlightTabButton targetRef={spotlightTargets?.[targetKey]} {...props} />
+        );
+      }
+      return TabBarButton;
+    },
+    [spotlightTargets]
+  );
 
   // Ensure bottom navigation respects device system navigation bar / gestures with ample height
   const bottomInset = Math.max(

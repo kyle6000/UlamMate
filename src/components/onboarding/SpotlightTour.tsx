@@ -8,13 +8,13 @@ import {
   View,
 } from 'react-native';
 import Animated, {
-  FadeIn,
+  Easing,
+  cancelAnimation,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Defs, Mask, Rect } from 'react-native-svg';
@@ -101,226 +101,45 @@ const TOUR_STEPS: SpotlightStepConfig[] = [
 const OVERLAY_COLOR = 'rgba(24, 16, 11, 0.78)';
 const PADDING = 6;
 const CUTOUT_RADIUS = 14;
+const RING_BASE_WIDTH = 80;
+const RING_BASE_HEIGHT = 56;
+const SPOTLIGHT_TIMING = {
+  duration: 260,
+  easing: Easing.out(Easing.cubic),
+};
+const TOOLTIP_TIMING = {
+  duration: 220,
+  easing: Easing.out(Easing.cubic),
+};
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
-export const SpotlightTour: React.FC<SpotlightTourProps> = ({
-  visible,
-  targets,
-  onStepFocus,
-  onComplete,
-  onSkip,
-}) => {
-  const { width: windowWidth, height: windowHeight, isSmallPhone } = useResponsive();
-  const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const rootRef = useRef<View>(null);
+interface SpotlightOverlayProps {
+  containerWidth: number;
+  containerHeight: number;
+  hasTarget: boolean;
+  animatedMaskProps: Partial<React.ComponentProps<typeof AnimatedRect>>;
+  animatedRingStyle: ReturnType<typeof useAnimatedStyle>;
+  styles: ReturnType<typeof createStyles>;
+}
 
-  const [stepIndex, setStepIndex] = useState<number>(0);
-  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
-    width: windowWidth,
-    height: windowHeight,
-  });
-  const containerWidth = containerSize.width;
-  const containerHeight = containerSize.height;
-  const [cachedRects, setCachedRects] = useState<
-    Partial<Record<SpotlightTargetKey, SpotlightRect>>
-  >({});
-
-  // Reanimated shared values for 60fps UI-thread spotlight & pulse
-  const spotX = useSharedValue(windowWidth / 2 - 36);
-  const spotY = useSharedValue(windowHeight - 80);
-  const spotW = useSharedValue(72);
-  const spotH = useSharedValue(56);
-  const pulseScale = useSharedValue(1);
-
-  const currentStep = TOUR_STEPS[stepIndex];
-  const rect = cachedRects[currentStep.key] ?? null;
-
-  // Sync initial tab focus & pulse loop on UI thread
-  useEffect(() => {
-    if (!visible) {
-      setStepIndex(0);
-      setCachedRects({});
-      return;
-    }
-
-    onStepFocus?.(TOUR_STEPS[0].key);
-    pulseScale.value = withRepeat(
-      withSequence(
-        withTiming(1.04, { duration: 900 }),
-        withTiming(1, { duration: 900 })
-      ),
-      -1,
-      true
-    );
-  }, [visible, pulseScale, onStepFocus]);
-
-  // Cache all 5 tab target coordinates once on initial layout
-  const measureAllTargetsOnce = useCallback(() => {
-    const keys: SpotlightTargetKey[] = [
-      'kusina',
-      'decide',
-      'pantry',
-      'plano',
-      'favorites',
-    ];
-
-    const measureWithOffset = (rx: number, ry: number) => {
-      const androidStatusOffset =
-        Platform.OS === 'android' ? StatusBar.currentHeight ?? insets.top : 0;
-
-      keys.forEach((key) => {
-        const targetRef = targets[key];
-        if (targetRef?.current && typeof targetRef.current.measureInWindow === 'function') {
-          targetRef.current.measureInWindow(
-            (tx: number, ty: number, width: number, height: number) => {
-              if (width <= 0 || height <= 0) return;
-              const x = tx - rx;
-              // If rootRef sits at ry = 0 on Android Edge-to-Edge while measureInWindow
-              // omits status bar height (or vice versa), align using ry or status bar offset.
-              const rawY = ty - ry;
-              const y =
-                Platform.OS === 'android' && ry === 0 && rawY < windowHeight - 160
-                  ? rawY + androidStatusOffset
-                  : rawY;
-
-              const padX = Math.min(
-                PADDING,
-                Math.max(2, x - 2),
-                Math.max(2, containerWidth - (x + width) - 2)
-              );
-              const ringX = x - padX;
-              const ringW = width + padX * 2;
-              const ringY = Math.max(2, y - PADDING);
-              const ringH = Math.min(containerHeight - ringY - 2, height + PADDING * 2);
-
-              setCachedRects((prev) => ({
-                ...prev,
-                [key]: { x: ringX, y: ringY, width: ringW, height: ringH },
-              }));
-            }
-          );
-        }
-      });
-    };
-
-    if (rootRef.current && typeof rootRef.current.measureInWindow === 'function') {
-      rootRef.current.measureInWindow((rx: number, ry: number) => {
-        measureWithOffset(rx, ry);
-      });
-    } else {
-      measureWithOffset(0, 0);
-    }
-  }, [insets.top, targets, containerHeight, containerWidth]);
-
-  useEffect(() => {
-    if (!visible) return;
-    setCachedRects({});
-    const tid = setTimeout(() => {
-      requestAnimationFrame(() => measureAllTargetsOnce());
-    }, 180);
-    return () => clearTimeout(tid);
-  }, [visible, windowWidth, windowHeight, containerWidth, containerHeight, measureAllTargetsOnce]);
-
-  useEffect(() => {
-    if (!rect) return;
-    spotX.value = withSpring(rect.x, { damping: 20, stiffness: 220 });
-    spotY.value = withSpring(rect.y, { damping: 20, stiffness: 220 });
-    spotW.value = withSpring(rect.width, { damping: 20, stiffness: 220 });
-    spotH.value = withSpring(rect.height, { damping: 20, stiffness: 220 });
-  }, [rect, spotH, spotW, spotX, spotY]);
-
-  const animatedMaskProps = useAnimatedProps(() => ({
-    x: spotX.value,
-    y: spotY.value,
-    width: spotW.value,
-    height: spotH.value,
-  }));
-
-  const animatedRingStyle = useAnimatedStyle(() => ({
-    top: spotY.value,
-    left: spotX.value,
-    width: spotW.value,
-    height: spotH.value,
-    transform: [{ scale: pulseScale.value }],
-  }));
-
-  if (!visible) return null;
-
-  const goToStep = (nextIdx: number) => {
-    const clamped = Math.max(0, Math.min(TOUR_STEPS.length - 1, nextIdx));
-    onStepFocus?.(TOUR_STEPS[clamped].key);
-    setStepIndex(clamped);
-  };
-
-  const handleNext = () => {
-    if (stepIndex < TOUR_STEPS.length - 1) {
-      goToStep(stepIndex + 1);
-    } else {
-      onComplete();
-    }
-  };
-
-  const handleBack = () => {
-    if (stepIndex > 0) {
-      goToStep(stepIndex - 1);
-    }
-  };
-
-  const handleSkip = () => {
-    if (onSkip) {
-      onSkip();
-    } else {
-      onComplete();
-    }
-  };
-
-  const isTargetInLowerHalf = rect ? rect.y > containerHeight * 0.5 : true;
-  const tooltipPositionStyle = rect
-    ? isTargetInLowerHalf
-      ? { bottom: Math.max(insets.bottom + 16, containerHeight - rect.y + 14) }
-      : {
-          top: Math.min(
-            containerHeight - 250 - insets.bottom,
-            Math.max(insets.top + 12, rect.y + rect.height + 14)
-          ),
-        }
-    : { bottom: Math.max(insets.bottom + 96, 110) };
-
-  const sideMargin = isSmallPhone ? 24 : 32;
-  const cardMaxWidth = Math.min(420, containerWidth - 32);
-  const tooltipWidth = Math.min(cardMaxWidth, containerWidth - sideMargin);
-  const tooltipLeft = (containerWidth - tooltipWidth) / 2;
-  const targetCenterX = rect ? rect.x + rect.width / 2 : containerWidth / 2;
-  const pointerLeftInCard = Math.max(
-    16,
-    Math.min(tooltipWidth - 28, targetCenterX - tooltipLeft - 7)
-  );
-
-  return (
-    <View
-      ref={rootRef}
-      collapsable={false}
-      pointerEvents="box-none"
-      onLayout={(e) => {
-        const { width, height } = e.nativeEvent.layout;
-        if (width > 0 && height > 0) {
-          setContainerSize((prev) =>
-            prev.width === width && prev.height === height ? prev : { width, height }
-          );
-        }
-      }}
-      style={[StyleSheet.absoluteFill, styles.root]}
-    >
+const SpotlightOverlay = React.memo<SpotlightOverlayProps>(
+  ({
+    containerWidth,
+    containerHeight,
+    hasTarget,
+    animatedMaskProps,
+    animatedRingStyle,
+    styles,
+  }) => (
+    <>
       {/* SVG Mask Dimmed Backdrop with Rounded Cutout (no corner bleed) */}
       <View pointerEvents="auto" style={StyleSheet.absoluteFill}>
         <Svg width={containerWidth} height={containerHeight}>
           <Defs>
             <Mask id="spotlight-mask">
               <Rect x="0" y="0" width={containerWidth} height={containerHeight} fill="white" />
-              {rect && (
+              {hasTarget && (
                 <AnimatedRect
                   animatedProps={animatedMaskProps}
                   rx={CUTOUT_RADIUS}
@@ -341,103 +160,466 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
         </Svg>
       </View>
 
-      {/* Pulsing Terracotta Spotlight Ring */}
-      {rect && (
+      {/* Pulsing Terracotta Spotlight Ring (GPU transform only) */}
+      {hasTarget && (
         <Animated.View
           pointerEvents="none"
           style={[styles.highlightRing, animatedRingStyle]}
         />
       )}
+    </>
+  )
+);
 
-      {/* Centered & Responsive Floating Coach-Mark Tooltip Card */}
-      <View
-        pointerEvents="box-none"
+SpotlightOverlay.displayName = 'SpotlightOverlay';
+
+interface SpotlightTooltipProps {
+  step: SpotlightStepConfig;
+  stepIndex: number;
+  totalSteps: number;
+  isSmallPhone: boolean;
+  sideMargin: number;
+  cardMaxWidth: number;
+  tooltipPositionStyle: { top?: number; bottom?: number };
+  pointerLeftInCard: number;
+  showPointerDown: boolean;
+  animatedTooltipStyle: ReturnType<typeof useAnimatedStyle>;
+  onNext: () => void;
+  onBack: () => void;
+  onSkip: () => void;
+  styles: ReturnType<typeof createStyles>;
+}
+
+const SpotlightTooltip = React.memo<SpotlightTooltipProps>(
+  ({
+    step,
+    stepIndex,
+    totalSteps,
+    isSmallPhone,
+    sideMargin,
+    cardMaxWidth,
+    tooltipPositionStyle,
+    pointerLeftInCard,
+    showPointerDown,
+    animatedTooltipStyle,
+    onNext,
+    onBack,
+    onSkip,
+    styles,
+  }) => (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.tooltipWrapper,
+        { left: sideMargin / 2, right: sideMargin / 2 },
+        tooltipPositionStyle,
+      ]}
+    >
+      <Animated.View
+        renderToHardwareTextureAndroid
         style={[
-          styles.tooltipWrapper,
-          { left: sideMargin / 2, right: sideMargin / 2 },
-          tooltipPositionStyle,
+          styles.tooltipCard,
+          {
+            maxWidth: cardMaxWidth,
+            padding: isSmallPhone ? 14 : 18,
+          },
+          animatedTooltipStyle,
         ]}
       >
-        <Animated.View
-          key={currentStep.key}
-          entering={FadeIn.duration(180)}
+        <View style={styles.tooltipHeader}>
+          <View style={styles.badgePill}>
+            <Text style={styles.badgeText}>{step.badge}</Text>
+          </View>
+          <TouchableOpacity
+            onPress={onSkip}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={styles.skipLabel}>Skip Tour</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.titleRow}>
+          <Text style={[styles.stepEmoji, isSmallPhone && { fontSize: 19 }]}>
+            {step.emoji}
+          </Text>
+          <Text style={[styles.title, isSmallPhone && { fontSize: 17 }]}>
+            {step.title}
+          </Text>
+        </View>
+
+        <Text
           style={[
-            styles.tooltipCard,
-            {
-              maxWidth: cardMaxWidth,
-              padding: isSmallPhone ? 14 : 18,
-            },
+            styles.description,
+            isSmallPhone && { fontSize: 13, lineHeight: 19, marginBottom: 12 },
           ]}
         >
-          <View style={styles.tooltipHeader}>
-            <View style={styles.badgePill}>
-              <Text style={styles.badgeText}>{currentStep.badge}</Text>
-            </View>
+          {step.description}
+        </Text>
+
+        <View style={styles.footerRow}>
+          <View style={styles.dotsRow}>
+            {TOUR_STEPS.map((s, idx) => (
+              <View
+                key={s.key}
+                style={[styles.dot, idx === stepIndex && styles.dotActive]}
+              />
+            ))}
+          </View>
+
+          <View style={styles.btnGroup}>
+            {stepIndex > 0 && (
+              <TouchableOpacity onPress={onBack} style={styles.backBtn}>
+                <Text style={styles.backBtnText}>Back</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
-              onPress={handleSkip}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              onPress={onNext}
+              style={styles.nextBtn}
+              activeOpacity={0.85}
             >
-              <Text style={styles.skipLabel}>Skip Tour</Text>
+              <Text style={styles.nextBtnText}>
+                {stepIndex === totalSteps - 1 ? 'Start Cooking!' : 'Next →'}
+              </Text>
             </TouchableOpacity>
           </View>
+        </View>
 
-          <View style={styles.titleRow}>
-            <Text style={[styles.stepEmoji, isSmallPhone && { fontSize: 19 }]}>
-              {currentStep.emoji}
-            </Text>
-            <Text style={[styles.title, isSmallPhone && { fontSize: 17 }]}>
-              {currentStep.title}
-            </Text>
-          </View>
+        {showPointerDown && (
+          <View
+            pointerEvents="none"
+            style={[styles.pointerDown, { left: pointerLeftInCard }]}
+          />
+        )}
+      </Animated.View>
+    </View>
+  )
+);
 
-          <Text
-            style={[
-              styles.description,
-              isSmallPhone && { fontSize: 13, lineHeight: 19, marginBottom: 12 },
-            ]}
-          >
-            {currentStep.description}
-          </Text>
+SpotlightTooltip.displayName = 'SpotlightTooltip';
 
-          <View style={styles.footerRow}>
-            <View style={styles.dotsRow}>
-              {TOUR_STEPS.map((s, idx) => (
-                <View
-                  key={s.key}
-                  style={[styles.dot, idx === stepIndex && styles.dotActive]}
-                />
-              ))}
-            </View>
+const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
+  visible,
+  targets,
+  onStepFocus,
+  onComplete,
+  onSkip,
+}) => {
+  const { width: windowWidth, height: windowHeight, isSmallPhone } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const rootRef = useRef<View>(null);
+  const hasMeasuredInitialRef = useRef(false);
 
-            <View style={styles.btnGroup}>
-              {stepIndex > 0 && (
-                <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-                  <Text style={styles.backBtnText}>Back</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                onPress={handleNext}
-                style={styles.nextBtn}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.nextBtnText}>
-                  {stepIndex === TOUR_STEPS.length - 1 ? 'Start Cooking!' : 'Next →'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+  const [stepIndex, setStepIndex] = useState<number>(0);
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
+    width: windowWidth,
+    height: windowHeight,
+  });
+  const containerWidth = containerSize.width;
+  const containerHeight = containerSize.height;
+  const [rect, setRect] = useState<SpotlightRect | null>(null);
 
-          {rect && isTargetInLowerHalf && (
-            <View
-              pointerEvents="none"
-              style={[styles.pointerDown, { left: pointerLeftInCard }]}
-            />
-          )}
-        </Animated.View>
-      </View>
+  // Reanimated shared values for 60fps UI-thread spotlight, pulse, & tooltip
+  const spotX = useSharedValue(windowWidth / 2 - RING_BASE_WIDTH / 2);
+  const spotY = useSharedValue(windowHeight - 80);
+  const spotW = useSharedValue(RING_BASE_WIDTH);
+  const spotH = useSharedValue(RING_BASE_HEIGHT);
+  const pulseScale = useSharedValue(1);
+  const tooltipOpacity = useSharedValue(0);
+  const tooltipTranslateY = useSharedValue(6);
+
+  const currentStep = TOUR_STEPS[stepIndex];
+
+  // Sync initial tab focus & pulse loop on UI thread
+  useEffect(() => {
+    if (!visible) {
+      hasMeasuredInitialRef.current = false;
+      setStepIndex(0);
+      setRect(null);
+      cancelAnimation(pulseScale);
+      pulseScale.value = 1;
+      tooltipOpacity.value = 0;
+      tooltipTranslateY.value = 6;
+      return;
+    }
+
+    onStepFocus?.(TOUR_STEPS[0].key);
+    pulseScale.value = withRepeat(
+      withSequence(
+        withTiming(1.04, { duration: 900, easing: Easing.inOut(Easing.ease) }),
+        withTiming(1, { duration: 900, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      true
+    );
+
+    return () => {
+      cancelAnimation(pulseScale);
+    };
+  }, [visible, pulseScale, tooltipOpacity, tooltipTranslateY, onStepFocus]);
+
+  // Measure a single target once per step change (outside the animation loop)
+  // and clamp coordinates within screen insets.
+  const measureStepTarget = useCallback(
+    (targetKey: SpotlightTargetKey, isCancelled: () => boolean) => {
+      const targetRef = targets[targetKey];
+      if (!targetRef?.current || typeof targetRef.current.measureInWindow !== 'function') {
+        return;
+      }
+
+      const androidStatusOffset =
+        Platform.OS === 'android' ? StatusBar.currentHeight ?? insets.top : 0;
+
+      const applyMeasurement = (rx: number, ry: number) => {
+        targetRef.current?.measureInWindow(
+          (tx: number, ty: number, width: number, height: number) => {
+            if (isCancelled() || width <= 0 || height <= 0) return;
+
+            const x = tx - rx;
+            // If rootRef sits at ry = 0 on Android Edge-to-Edge while measureInWindow
+            // omits status bar height (or vice versa), align using ry or status bar offset.
+            const rawY = ty - ry;
+            const y =
+              Platform.OS === 'android' && ry === 0 && rawY < windowHeight - 160
+                ? rawY + androidStatusOffset
+                : rawY;
+
+            const minX = insets.left + 2;
+            const maxX = Math.max(minX + 24, containerWidth - insets.right - 2);
+            const minY = insets.top + 2;
+            const maxY = Math.max(minY + 24, containerHeight - Math.max(2, insets.bottom));
+
+            const ringX = Math.max(minX, Math.min(maxX - 24, x - PADDING));
+            const ringRight = Math.min(maxX, Math.max(ringX + 24, x + width + PADDING));
+            const ringW = ringRight - ringX;
+            const ringY = Math.max(minY, Math.min(maxY - 24, y - PADDING));
+            const ringBottom = Math.min(maxY, Math.max(ringY + 24, y + height + PADDING));
+            const ringH = ringBottom - ringY;
+
+            const nextRect: SpotlightRect = {
+              x: ringX,
+              y: ringY,
+              width: ringW,
+              height: ringH,
+            };
+
+            setRect((prev) =>
+              prev &&
+              prev.x === nextRect.x &&
+              prev.y === nextRect.y &&
+              prev.width === nextRect.width &&
+              prev.height === nextRect.height
+                ? prev
+                : nextRect
+            );
+
+            if (!hasMeasuredInitialRef.current) {
+              hasMeasuredInitialRef.current = true;
+              spotX.value = nextRect.x;
+              spotY.value = nextRect.y;
+              spotW.value = nextRect.width;
+              spotH.value = nextRect.height;
+            } else {
+              spotX.value = withTiming(nextRect.x, SPOTLIGHT_TIMING);
+              spotY.value = withTiming(nextRect.y, SPOTLIGHT_TIMING);
+              spotW.value = withTiming(nextRect.width, SPOTLIGHT_TIMING);
+              spotH.value = withTiming(nextRect.height, SPOTLIGHT_TIMING);
+            }
+          }
+        );
+      };
+
+      if (rootRef.current && typeof rootRef.current.measureInWindow === 'function') {
+        rootRef.current.measureInWindow((rx: number, ry: number) => {
+          if (!isCancelled()) {
+            applyMeasurement(rx, ry);
+          }
+        });
+      } else {
+        applyMeasurement(0, 0);
+      }
+    },
+    [
+      targets,
+      insets.top,
+      insets.bottom,
+      insets.left,
+      insets.right,
+      containerWidth,
+      containerHeight,
+      windowHeight,
+      spotX,
+      spotY,
+      spotW,
+      spotH,
+    ]
+  );
+
+  // Measure target once per step change and cross-fade + micro-slide tooltip on UI thread
+  useEffect(() => {
+    if (!visible) return;
+
+    tooltipOpacity.value = 0;
+    tooltipTranslateY.value = 6;
+    tooltipOpacity.value = withTiming(1, TOOLTIP_TIMING);
+    tooltipTranslateY.value = withTiming(0, TOOLTIP_TIMING);
+
+    let cancelled = false;
+    let rafId: number | null = null;
+    const delayMs = hasMeasuredInitialRef.current ? 0 : 180;
+
+    const tid = setTimeout(() => {
+      rafId = requestAnimationFrame(() => {
+        if (!cancelled) {
+          measureStepTarget(currentStep.key, () => cancelled);
+        }
+      });
+    }, delayMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(tid);
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+      }
+    };
+  }, [
+    visible,
+    stepIndex,
+    currentStep.key,
+    containerWidth,
+    containerHeight,
+    measureStepTarget,
+    tooltipOpacity,
+    tooltipTranslateY,
+  ]);
+
+  const animatedMaskProps = useAnimatedProps(() => ({
+    x: spotX.value,
+    y: spotY.value,
+    width: spotW.value,
+    height: spotH.value,
+  }));
+
+  const animatedRingStyle = useAnimatedStyle(() => {
+    const scaleX = (spotW.value / RING_BASE_WIDTH) * pulseScale.value;
+    const scaleY = (spotH.value / RING_BASE_HEIGHT) * pulseScale.value;
+    const translateX = spotX.value + (spotW.value - RING_BASE_WIDTH) / 2;
+    const translateY = spotY.value + (spotH.value - RING_BASE_HEIGHT) / 2;
+    return {
+      transform: [{ translateX }, { translateY }, { scaleX }, { scaleY }],
+    };
+  });
+
+  const animatedTooltipStyle = useAnimatedStyle(() => ({
+    opacity: tooltipOpacity.value,
+    transform: [{ translateY: tooltipTranslateY.value }],
+  }));
+
+  const goToStep = useCallback(
+    (nextIdx: number) => {
+      const clamped = Math.max(0, Math.min(TOUR_STEPS.length - 1, nextIdx));
+      onStepFocus?.(TOUR_STEPS[clamped].key);
+      setStepIndex(clamped);
+    },
+    [onStepFocus]
+  );
+
+  const handleNext = useCallback(() => {
+    if (stepIndex < TOUR_STEPS.length - 1) {
+      goToStep(stepIndex + 1);
+    } else {
+      onComplete();
+    }
+  }, [stepIndex, goToStep, onComplete]);
+
+  const handleBack = useCallback(() => {
+    if (stepIndex > 0) {
+      goToStep(stepIndex - 1);
+    }
+  }, [stepIndex, goToStep]);
+
+  const handleSkip = useCallback(() => {
+    if (onSkip) {
+      onSkip();
+    } else {
+      onComplete();
+    }
+  }, [onSkip, onComplete]);
+
+  const handleRootLayout = useCallback((e: { nativeEvent: { layout: { width: number; height: number } } }) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width > 0 && height > 0) {
+      setContainerSize((prev) =>
+        prev.width === width && prev.height === height ? prev : { width, height }
+      );
+    }
+  }, []);
+
+  if (!visible) return null;
+
+  const isTargetInLowerHalf = rect ? rect.y > containerHeight * 0.5 : true;
+  const tooltipPositionStyle = rect
+    ? isTargetInLowerHalf
+      ? { bottom: Math.max(insets.bottom + 16, containerHeight - rect.y + 14) }
+      : {
+          top: Math.min(
+            containerHeight - 250 - insets.bottom,
+            Math.max(insets.top + 12, rect.y + rect.height + 14)
+          ),
+        }
+    : { bottom: Math.max(insets.bottom + 96, 110) };
+
+  const horizontalInset = Math.max(insets.left, insets.right);
+  const sideMargin = (isSmallPhone ? 24 : 32) + horizontalInset * 2;
+  const cardMaxWidth = Math.min(420, containerWidth - 32 - horizontalInset * 2);
+  const tooltipWidth = Math.min(cardMaxWidth, containerWidth - sideMargin);
+  const tooltipLeft = (containerWidth - tooltipWidth) / 2;
+  const targetCenterX = rect ? rect.x + rect.width / 2 : containerWidth / 2;
+  const pointerLeftInCard = Math.max(
+    16,
+    Math.min(tooltipWidth - 28, targetCenterX - tooltipLeft - 7)
+  );
+
+  return (
+    <View
+      ref={rootRef}
+      collapsable={false}
+      pointerEvents="box-none"
+      onLayout={handleRootLayout}
+      style={[StyleSheet.absoluteFill, styles.root]}
+    >
+      <SpotlightOverlay
+        containerWidth={containerWidth}
+        containerHeight={containerHeight}
+        hasTarget={rect !== null}
+        animatedMaskProps={animatedMaskProps}
+        animatedRingStyle={animatedRingStyle}
+        styles={styles}
+      />
+
+      <SpotlightTooltip
+        step={currentStep}
+        stepIndex={stepIndex}
+        totalSteps={TOUR_STEPS.length}
+        isSmallPhone={isSmallPhone}
+        sideMargin={sideMargin}
+        cardMaxWidth={cardMaxWidth}
+        tooltipPositionStyle={tooltipPositionStyle}
+        pointerLeftInCard={pointerLeftInCard}
+        showPointerDown={Boolean(rect && isTargetInLowerHalf)}
+        animatedTooltipStyle={animatedTooltipStyle}
+        onNext={handleNext}
+        onBack={handleBack}
+        onSkip={handleSkip}
+        styles={styles}
+      />
     </View>
   );
 };
+
+export const SpotlightTour = React.memo(SpotlightTourComponent);
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
@@ -448,6 +630,10 @@ const createStyles = (colors: ThemeColors) =>
   },
   highlightRing: {
     position: 'absolute',
+    top: 0,
+    left: 0,
+    width: RING_BASE_WIDTH,
+    height: RING_BASE_HEIGHT,
     borderRadius: CUTOUT_RADIUS,
     borderWidth: 2.5,
     borderColor: colors.primary,
