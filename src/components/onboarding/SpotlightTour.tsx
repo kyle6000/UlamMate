@@ -11,14 +11,12 @@ import Animated, {
   Easing,
   ReduceMotion,
   cancelAnimation,
-  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Defs, Mask, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useResponsive } from '../../hooks/useResponsive';
 import { ThemeColors } from '../../constants/theme';
@@ -105,12 +103,12 @@ const CUTOUT_RADIUS = 14;
 const RING_BASE_WIDTH = 80;
 const RING_BASE_HEIGHT = 56;
 const SPOTLIGHT_TIMING = {
-  duration: 320,
+  duration: 240,
   easing: Easing.out(Easing.cubic),
   reduceMotion: ReduceMotion.Never,
 };
 const TOOLTIP_TIMING = {
-  duration: 240,
+  duration: 180,
   easing: Easing.out(Easing.cubic),
   reduceMotion: ReduceMotion.Never,
 };
@@ -120,12 +118,21 @@ const PULSE_TIMING = {
   reduceMotion: ReduceMotion.Never,
 };
 
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
+const ALL_TARGET_KEYS: SpotlightTargetKey[] = [
+  'kusina',
+  'decide',
+  'pantry',
+  'plano',
+  'favorites',
+];
 
 interface SpotlightOverlayProps {
   containerWidth: number;
   containerHeight: number;
-  animatedMaskProps: Partial<React.ComponentProps<typeof AnimatedRect>>;
+  topPanelStyle: ReturnType<typeof useAnimatedStyle>;
+  bottomPanelStyle: ReturnType<typeof useAnimatedStyle>;
+  leftPanelStyle: ReturnType<typeof useAnimatedStyle>;
+  rightPanelStyle: ReturnType<typeof useAnimatedStyle>;
   animatedRingStyle: ReturnType<typeof useAnimatedStyle>;
   styles: ReturnType<typeof createStyles>;
 }
@@ -134,43 +141,36 @@ const SpotlightOverlay = React.memo<SpotlightOverlayProps>(
   ({
     containerWidth,
     containerHeight,
-    animatedMaskProps,
+    topPanelStyle,
+    bottomPanelStyle,
+    leftPanelStyle,
+    rightPanelStyle,
     animatedRingStyle,
     styles,
-  }) => (
-    <>
-      {/* SVG Mask Dimmed Backdrop with Rounded Cutout (no corner bleed) */}
-      <View pointerEvents="auto" style={StyleSheet.absoluteFill}>
-        <Svg width={containerWidth} height={containerHeight}>
-          <Defs>
-            <Mask id="spotlight-mask">
-              <Rect x="0" y="0" width={containerWidth} height={containerHeight} fill="white" />
-              <AnimatedRect
-                animatedProps={animatedMaskProps}
-                rx={CUTOUT_RADIUS}
-                ry={CUTOUT_RADIUS}
-                fill="black"
-              />
-            </Mask>
-          </Defs>
-          <Rect
-            x="0"
-            y="0"
-            width={containerWidth}
-            height={containerHeight}
-            fill={OVERLAY_COLOR}
-            mask="url(#spotlight-mask)"
-          />
-        </Svg>
-      </View>
+  }) => {
+    const basePanelSize = useMemo(
+      () => ({ width: containerWidth, height: containerHeight }),
+      [containerWidth, containerHeight]
+    );
 
-      {/* Pulsing Terracotta Spotlight Ring (GPU transform only) */}
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.highlightRing, animatedRingStyle]}
-      />
-    </>
-  )
+    return (
+      <>
+        {/* 4 GPU-Composited Backdrop Panels around the target cutout */}
+        <View pointerEvents="auto" style={StyleSheet.absoluteFill}>
+          <Animated.View style={[styles.backdropPanel, basePanelSize, topPanelStyle]} />
+          <Animated.View style={[styles.backdropPanel, basePanelSize, bottomPanelStyle]} />
+          <Animated.View style={[styles.backdropPanel, basePanelSize, leftPanelStyle]} />
+          <Animated.View style={[styles.backdropPanel, basePanelSize, rightPanelStyle]} />
+        </View>
+
+        {/* Pulsing Terracotta Spotlight Ring (GPU transform only) */}
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.highlightRing, animatedRingStyle]}
+        />
+      </>
+    );
+  }
 );
 
 SpotlightOverlay.displayName = 'SpotlightOverlay';
@@ -234,6 +234,7 @@ const SpotlightTooltip = React.memo<SpotlightTooltipProps>(
           </View>
           <TouchableOpacity
             onPress={onSkip}
+            delayPressIn={0}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Text style={styles.skipLabel}>Skip Tour</Text>
@@ -270,12 +271,17 @@ const SpotlightTooltip = React.memo<SpotlightTooltipProps>(
 
           <View style={styles.btnGroup}>
             {stepIndex > 0 && (
-              <TouchableOpacity onPress={onBack} style={styles.backBtn}>
+              <TouchableOpacity
+                onPress={onBack}
+                delayPressIn={0}
+                style={styles.backBtn}
+              >
                 <Text style={styles.backBtnText}>Back</Text>
               </TouchableOpacity>
             )}
             <TouchableOpacity
               onPress={onNext}
+              delayPressIn={0}
               style={styles.nextBtn}
               activeOpacity={0.85}
             >
@@ -312,6 +318,8 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const rootRef = useRef<View>(null);
   const hasMeasuredInitialRef = useRef(false);
+  const cachedRectsRef = useRef<Partial<Record<SpotlightTargetKey, SpotlightRect>>>({});
+  const activeKeyRef = useRef<SpotlightTargetKey>(TOUR_STEPS[0].key);
 
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
@@ -333,11 +341,152 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
   const tooltipTranslateY = useSharedValue(8);
 
   const currentStep = TOUR_STEPS[stepIndex];
+  activeKeyRef.current = currentStep.key;
 
-  // Sync initial tab focus & pulse loop on UI thread
+  const clampTargetRect = useCallback(
+    (tx: number, ty: number, width: number, height: number, rx: number, ry: number): SpotlightRect => {
+      const androidStatusOffset =
+        Platform.OS === 'android' ? StatusBar.currentHeight ?? insets.top : 0;
+      const x = tx - rx;
+      // If rootRef sits at ry = 0 on Android Edge-to-Edge while measureInWindow
+      // omits status bar height (or vice versa), align using ry or status bar offset.
+      const rawY = ty - ry;
+      const y =
+        Platform.OS === 'android' && ry === 0 && rawY < windowHeight - 160
+          ? rawY + androidStatusOffset
+          : rawY;
+
+      const minX = insets.left + 2;
+      const maxX = Math.max(minX + 24, containerWidth - insets.right - 2);
+      const minY = insets.top + 2;
+      const maxY = Math.max(minY + 24, containerHeight - Math.max(2, insets.bottom));
+
+      const ringX = Math.max(minX, Math.min(maxX - 24, x - PADDING));
+      const ringRight = Math.min(maxX, Math.max(ringX + 24, x + width + PADDING));
+      const ringW = ringRight - ringX;
+      const ringY = Math.max(minY, Math.min(maxY - 24, y - PADDING));
+      const ringBottom = Math.min(maxY, Math.max(ringY + 24, y + height + PADDING));
+      const ringH = ringBottom - ringY;
+
+      return { x: ringX, y: ringY, width: ringW, height: ringH };
+    },
+    [insets.top, insets.bottom, insets.left, insets.right, containerWidth, containerHeight, windowHeight]
+  );
+
+  // Measure a single target in the background to populate cache or correct drift
+  const measureTarget = useCallback(
+    (targetKey: SpotlightTargetKey, syncIfActive: boolean) => {
+      const targetRef = targets[targetKey];
+      if (!targetRef?.current || typeof targetRef.current.measureInWindow !== 'function') {
+        return;
+      }
+
+      const measureWithRootOffset = (rx: number, ry: number) => {
+        targetRef.current?.measureInWindow(
+          (tx: number, ty: number, width: number, height: number) => {
+            if (width <= 0 || height <= 0) return;
+
+            const nextRect = clampTargetRect(tx, ty, width, height, rx, ry);
+            const prevCached = cachedRectsRef.current[targetKey];
+            const changed =
+              !prevCached ||
+              prevCached.x !== nextRect.x ||
+              prevCached.y !== nextRect.y ||
+              prevCached.width !== nextRect.width ||
+              prevCached.height !== nextRect.height;
+
+            cachedRectsRef.current[targetKey] = nextRect;
+
+            if (!syncIfActive || activeKeyRef.current !== targetKey) return;
+
+            if (!hasMeasuredInitialRef.current) {
+              hasMeasuredInitialRef.current = true;
+              spotX.value = nextRect.x;
+              spotY.value = nextRect.y;
+              spotW.value = nextRect.width;
+              spotH.value = nextRect.height;
+              spotlightVisible.value = 1;
+              setRect(nextRect);
+            } else if (changed) {
+              spotX.value = withTiming(nextRect.x, SPOTLIGHT_TIMING);
+              spotY.value = withTiming(nextRect.y, SPOTLIGHT_TIMING);
+              spotW.value = withTiming(nextRect.width, SPOTLIGHT_TIMING);
+              spotH.value = withTiming(nextRect.height, SPOTLIGHT_TIMING);
+              setRect(nextRect);
+            }
+          }
+        );
+      };
+
+      if (rootRef.current && typeof rootRef.current.measureInWindow === 'function') {
+        rootRef.current.measureInWindow((rx: number, ry: number) => {
+          measureWithRootOffset(rx, ry);
+        });
+      } else {
+        measureWithRootOffset(0, 0);
+      }
+    },
+    [targets, clampTargetRect, spotX, spotY, spotW, spotH, spotlightVisible]
+  );
+
+  // Measure and cache all 5 targets once on tour open / layout change so step taps are instant
+  const measureAllTargets = useCallback(() => {
+    const measureAllWithOffset = (rx: number, ry: number) => {
+      ALL_TARGET_KEYS.forEach((key) => {
+        const targetRef = targets[key];
+        if (!targetRef?.current || typeof targetRef.current.measureInWindow !== 'function') {
+          return;
+        }
+        targetRef.current.measureInWindow(
+          (tx: number, ty: number, width: number, height: number) => {
+            if (width <= 0 || height <= 0) return;
+
+            const nextRect = clampTargetRect(tx, ty, width, height, rx, ry);
+            cachedRectsRef.current[key] = nextRect;
+
+            if (key === activeKeyRef.current) {
+              if (!hasMeasuredInitialRef.current) {
+                hasMeasuredInitialRef.current = true;
+                spotX.value = nextRect.x;
+                spotY.value = nextRect.y;
+                spotW.value = nextRect.width;
+                spotH.value = nextRect.height;
+                spotlightVisible.value = 1;
+              } else {
+                spotX.value = withTiming(nextRect.x, SPOTLIGHT_TIMING);
+                spotY.value = withTiming(nextRect.y, SPOTLIGHT_TIMING);
+                spotW.value = withTiming(nextRect.width, SPOTLIGHT_TIMING);
+                spotH.value = withTiming(nextRect.height, SPOTLIGHT_TIMING);
+              }
+              setRect((prev) =>
+                prev &&
+                prev.x === nextRect.x &&
+                prev.y === nextRect.y &&
+                prev.width === nextRect.width &&
+                prev.height === nextRect.height
+                  ? prev
+                  : nextRect
+              );
+            }
+          }
+        );
+      });
+    };
+
+    if (rootRef.current && typeof rootRef.current.measureInWindow === 'function') {
+      rootRef.current.measureInWindow((rx: number, ry: number) => {
+        measureAllWithOffset(rx, ry);
+      });
+    } else {
+      measureAllWithOffset(0, 0);
+    }
+  }, [targets, clampTargetRect, spotX, spotY, spotW, spotH, spotlightVisible]);
+
+  // Sync initial tab focus, pulse loop, & initial measurement when tour becomes visible
   useEffect(() => {
     if (!visible) {
       hasMeasuredInitialRef.current = false;
+      cachedRectsRef.current = {};
       setStepIndex(0);
       setRect(null);
       cancelAnimation(pulseScale);
@@ -349,6 +498,11 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
     }
 
     onStepFocus?.(TOUR_STEPS[0].key);
+    tooltipOpacity.value = 0;
+    tooltipTranslateY.value = 8;
+    tooltipOpacity.value = withTiming(1, TOOLTIP_TIMING);
+    tooltipTranslateY.value = withTiming(0, TOOLTIP_TIMING);
+
     pulseScale.value = withRepeat(
       withSequence(
         withTiming(1.04, PULSE_TIMING),
@@ -360,155 +514,76 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
       ReduceMotion.Never
     );
 
+    measureAllTargets();
+
     return () => {
       cancelAnimation(pulseScale);
     };
-  }, [visible, pulseScale, spotlightVisible, tooltipOpacity, tooltipTranslateY, onStepFocus]);
-
-  // Measure a single target once per step change (outside the animation loop)
-  // and clamp coordinates within screen insets.
-  const measureStepTarget = useCallback(
-    (targetKey: SpotlightTargetKey, isCancelled: () => boolean) => {
-      const targetRef = targets[targetKey];
-      if (!targetRef?.current || typeof targetRef.current.measureInWindow !== 'function') {
-        return;
-      }
-
-      const androidStatusOffset =
-        Platform.OS === 'android' ? StatusBar.currentHeight ?? insets.top : 0;
-
-      const applyMeasurement = (rx: number, ry: number) => {
-        targetRef.current?.measureInWindow(
-          (tx: number, ty: number, width: number, height: number) => {
-            if (isCancelled() || width <= 0 || height <= 0) return;
-
-            const x = tx - rx;
-            // If rootRef sits at ry = 0 on Android Edge-to-Edge while measureInWindow
-            // omits status bar height (or vice versa), align using ry or status bar offset.
-            const rawY = ty - ry;
-            const y =
-              Platform.OS === 'android' && ry === 0 && rawY < windowHeight - 160
-                ? rawY + androidStatusOffset
-                : rawY;
-
-            const minX = insets.left + 2;
-            const maxX = Math.max(minX + 24, containerWidth - insets.right - 2);
-            const minY = insets.top + 2;
-            const maxY = Math.max(minY + 24, containerHeight - Math.max(2, insets.bottom));
-
-            const ringX = Math.max(minX, Math.min(maxX - 24, x - PADDING));
-            const ringRight = Math.min(maxX, Math.max(ringX + 24, x + width + PADDING));
-            const ringW = ringRight - ringX;
-            const ringY = Math.max(minY, Math.min(maxY - 24, y - PADDING));
-            const ringBottom = Math.min(maxY, Math.max(ringY + 24, y + height + PADDING));
-            const ringH = ringBottom - ringY;
-
-            const nextRect: SpotlightRect = {
-              x: ringX,
-              y: ringY,
-              width: ringW,
-              height: ringH,
-            };
-
-            setRect((prev) =>
-              prev &&
-              prev.x === nextRect.x &&
-              prev.y === nextRect.y &&
-              prev.width === nextRect.width &&
-              prev.height === nextRect.height
-                ? prev
-                : nextRect
-            );
-
-            if (!hasMeasuredInitialRef.current) {
-              hasMeasuredInitialRef.current = true;
-              spotX.value = nextRect.x;
-              spotY.value = nextRect.y;
-              spotW.value = nextRect.width;
-              spotH.value = nextRect.height;
-              spotlightVisible.value = 1;
-            } else {
-              spotX.value = withTiming(nextRect.x, SPOTLIGHT_TIMING);
-              spotY.value = withTiming(nextRect.y, SPOTLIGHT_TIMING);
-              spotW.value = withTiming(nextRect.width, SPOTLIGHT_TIMING);
-              spotH.value = withTiming(nextRect.height, SPOTLIGHT_TIMING);
-            }
-          }
-        );
-      };
-
-      if (rootRef.current && typeof rootRef.current.measureInWindow === 'function') {
-        rootRef.current.measureInWindow((rx: number, ry: number) => {
-          if (!isCancelled()) {
-            applyMeasurement(rx, ry);
-          }
-        });
-      } else {
-        applyMeasurement(0, 0);
-      }
-    },
-    [
-      targets,
-      insets.top,
-      insets.bottom,
-      insets.left,
-      insets.right,
-      containerWidth,
-      containerHeight,
-      windowHeight,
-      spotX,
-      spotY,
-      spotW,
-      spotH,
-      spotlightVisible,
-    ]
-  );
-
-  // Measure target once per step change and cross-fade + micro-slide tooltip on UI thread
-  useEffect(() => {
-    if (!visible) return;
-
-    tooltipOpacity.value = 0;
-    tooltipTranslateY.value = 8;
-    tooltipOpacity.value = withTiming(1, TOOLTIP_TIMING);
-    tooltipTranslateY.value = withTiming(0, TOOLTIP_TIMING);
-
-    let cancelled = false;
-    let rafId: number | null = null;
-    const delayMs = hasMeasuredInitialRef.current ? 0 : 180;
-
-    const tid = setTimeout(() => {
-      rafId = requestAnimationFrame(() => {
-        if (!cancelled) {
-          measureStepTarget(currentStep.key, () => cancelled);
-        }
-      });
-    }, delayMs);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(tid);
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-      }
-    };
   }, [
     visible,
-    stepIndex,
-    currentStep.key,
-    containerWidth,
-    containerHeight,
-    measureStepTarget,
+    pulseScale,
+    spotlightVisible,
     tooltipOpacity,
     tooltipTranslateY,
+    onStepFocus,
+    measureAllTargets,
   ]);
 
-  const animatedMaskProps = useAnimatedProps(() => ({
-    x: spotX.value,
-    y: spotY.value,
-    width: spotlightVisible.value ? spotW.value : 0,
-    height: spotlightVisible.value ? spotH.value : 0,
-  }));
+  const topPanelStyle = useAnimatedStyle(() => {
+    const rh = Math.max(0, spotY.value);
+    return {
+      opacity: spotlightVisible.value,
+      transform: [
+        { translateX: 0 },
+        { translateY: rh / 2 - containerHeight / 2 },
+        { scaleX: 1 },
+        { scaleY: rh / containerHeight },
+      ],
+    };
+  }, [containerHeight]);
+
+  const bottomPanelStyle = useAnimatedStyle(() => {
+    const topEdge = spotY.value + spotH.value;
+    const rh = Math.max(0, containerHeight - topEdge);
+    return {
+      opacity: spotlightVisible.value,
+      transform: [
+        { translateX: 0 },
+        { translateY: topEdge + rh / 2 - containerHeight / 2 },
+        { scaleX: 1 },
+        { scaleY: rh / containerHeight },
+      ],
+    };
+  }, [containerHeight]);
+
+  const leftPanelStyle = useAnimatedStyle(() => {
+    const rw = Math.max(0, spotX.value);
+    const rh = Math.max(0, spotH.value);
+    return {
+      opacity: spotlightVisible.value,
+      transform: [
+        { translateX: rw / 2 - containerWidth / 2 },
+        { translateY: spotY.value + rh / 2 - containerHeight / 2 },
+        { scaleX: rw / containerWidth },
+        { scaleY: rh / containerHeight },
+      ],
+    };
+  }, [containerWidth, containerHeight]);
+
+  const rightPanelStyle = useAnimatedStyle(() => {
+    const leftEdge = spotX.value + spotW.value;
+    const rw = Math.max(0, containerWidth - leftEdge);
+    const rh = Math.max(0, spotH.value);
+    return {
+      opacity: spotlightVisible.value,
+      transform: [
+        { translateX: leftEdge + rw / 2 - containerWidth / 2 },
+        { translateY: spotY.value + rh / 2 - containerHeight / 2 },
+        { scaleX: rw / containerWidth },
+        { scaleY: rh / containerHeight },
+      ],
+    };
+  }, [containerWidth, containerHeight]);
 
   const animatedRingStyle = useAnimatedStyle(() => {
     const scaleX = (spotW.value / RING_BASE_WIDTH) * pulseScale.value;
@@ -526,13 +601,43 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
     transform: [{ translateY: tooltipTranslateY.value }],
   }));
 
+  // Fire Reanimated transitions immediately on tap (zero pre-animation bridge delay)
   const goToStep = useCallback(
     (nextIdx: number) => {
       const clamped = Math.max(0, Math.min(TOUR_STEPS.length - 1, nextIdx));
-      onStepFocus?.(TOUR_STEPS[clamped].key);
+      const nextKey = TOUR_STEPS[clamped].key;
+      const cached = cachedRectsRef.current[nextKey];
+
+      tooltipOpacity.value = 0;
+      tooltipTranslateY.value = 8;
+      tooltipOpacity.value = withTiming(1, TOOLTIP_TIMING);
+      tooltipTranslateY.value = withTiming(0, TOOLTIP_TIMING);
+
+      if (cached) {
+        spotX.value = withTiming(cached.x, SPOTLIGHT_TIMING);
+        spotY.value = withTiming(cached.y, SPOTLIGHT_TIMING);
+        spotW.value = withTiming(cached.width, SPOTLIGHT_TIMING);
+        spotH.value = withTiming(cached.height, SPOTLIGHT_TIMING);
+        setRect(cached);
+      }
+
+      activeKeyRef.current = nextKey;
       setStepIndex(clamped);
+      onStepFocus?.(nextKey);
+
+      // Silently verify/correct target drift in background without blocking transition
+      measureTarget(nextKey, true);
     },
-    [onStepFocus]
+    [
+      onStepFocus,
+      measureTarget,
+      spotX,
+      spotY,
+      spotW,
+      spotH,
+      tooltipOpacity,
+      tooltipTranslateY,
+    ]
   );
 
   const handleNext = useCallback(() => {
@@ -602,7 +707,10 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
       <SpotlightOverlay
         containerWidth={containerWidth}
         containerHeight={containerHeight}
-        animatedMaskProps={animatedMaskProps}
+        topPanelStyle={topPanelStyle}
+        bottomPanelStyle={bottomPanelStyle}
+        leftPanelStyle={leftPanelStyle}
+        rightPanelStyle={rightPanelStyle}
         animatedRingStyle={animatedRingStyle}
         styles={styles}
       />
@@ -635,6 +743,12 @@ const createStyles = (colors: ThemeColors) =>
     zIndex: 9999,
     elevation: 9999,
     overflow: 'hidden',
+  },
+  backdropPanel: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    backgroundColor: OVERLAY_COLOR,
   },
   highlightRing: {
     position: 'absolute',
