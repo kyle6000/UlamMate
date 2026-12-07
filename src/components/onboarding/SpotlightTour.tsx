@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import Animated, {
   Easing,
+  ReduceMotion,
   cancelAnimation,
   useAnimatedProps,
   useAnimatedStyle,
@@ -104,12 +105,19 @@ const CUTOUT_RADIUS = 14;
 const RING_BASE_WIDTH = 80;
 const RING_BASE_HEIGHT = 56;
 const SPOTLIGHT_TIMING = {
-  duration: 260,
+  duration: 320,
   easing: Easing.out(Easing.cubic),
+  reduceMotion: ReduceMotion.Never,
 };
 const TOOLTIP_TIMING = {
-  duration: 220,
+  duration: 240,
   easing: Easing.out(Easing.cubic),
+  reduceMotion: ReduceMotion.Never,
+};
+const PULSE_TIMING = {
+  duration: 900,
+  easing: Easing.inOut(Easing.ease),
+  reduceMotion: ReduceMotion.Never,
 };
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
@@ -117,7 +125,6 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect);
 interface SpotlightOverlayProps {
   containerWidth: number;
   containerHeight: number;
-  hasTarget: boolean;
   animatedMaskProps: Partial<React.ComponentProps<typeof AnimatedRect>>;
   animatedRingStyle: ReturnType<typeof useAnimatedStyle>;
   styles: ReturnType<typeof createStyles>;
@@ -127,7 +134,6 @@ const SpotlightOverlay = React.memo<SpotlightOverlayProps>(
   ({
     containerWidth,
     containerHeight,
-    hasTarget,
     animatedMaskProps,
     animatedRingStyle,
     styles,
@@ -139,14 +145,12 @@ const SpotlightOverlay = React.memo<SpotlightOverlayProps>(
           <Defs>
             <Mask id="spotlight-mask">
               <Rect x="0" y="0" width={containerWidth} height={containerHeight} fill="white" />
-              {hasTarget && (
-                <AnimatedRect
-                  animatedProps={animatedMaskProps}
-                  rx={CUTOUT_RADIUS}
-                  ry={CUTOUT_RADIUS}
-                  fill="black"
-                />
-              )}
+              <AnimatedRect
+                animatedProps={animatedMaskProps}
+                rx={CUTOUT_RADIUS}
+                ry={CUTOUT_RADIUS}
+                fill="black"
+              />
             </Mask>
           </Defs>
           <Rect
@@ -161,12 +165,10 @@ const SpotlightOverlay = React.memo<SpotlightOverlayProps>(
       </View>
 
       {/* Pulsing Terracotta Spotlight Ring (GPU transform only) */}
-      {hasTarget && (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.highlightRing, animatedRingStyle]}
-        />
-      )}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.highlightRing, animatedRingStyle]}
+      />
     </>
   )
 );
@@ -325,9 +327,10 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
   const spotY = useSharedValue(windowHeight - 80);
   const spotW = useSharedValue(RING_BASE_WIDTH);
   const spotH = useSharedValue(RING_BASE_HEIGHT);
+  const spotlightVisible = useSharedValue(0);
   const pulseScale = useSharedValue(1);
   const tooltipOpacity = useSharedValue(0);
-  const tooltipTranslateY = useSharedValue(6);
+  const tooltipTranslateY = useSharedValue(8);
 
   const currentStep = TOUR_STEPS[stepIndex];
 
@@ -338,26 +341,29 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
       setStepIndex(0);
       setRect(null);
       cancelAnimation(pulseScale);
+      spotlightVisible.value = 0;
       pulseScale.value = 1;
       tooltipOpacity.value = 0;
-      tooltipTranslateY.value = 6;
+      tooltipTranslateY.value = 8;
       return;
     }
 
     onStepFocus?.(TOUR_STEPS[0].key);
     pulseScale.value = withRepeat(
       withSequence(
-        withTiming(1.04, { duration: 900, easing: Easing.inOut(Easing.ease) }),
-        withTiming(1, { duration: 900, easing: Easing.inOut(Easing.ease) })
+        withTiming(1.04, PULSE_TIMING),
+        withTiming(1, PULSE_TIMING)
       ),
       -1,
-      true
+      true,
+      undefined,
+      ReduceMotion.Never
     );
 
     return () => {
       cancelAnimation(pulseScale);
     };
-  }, [visible, pulseScale, tooltipOpacity, tooltipTranslateY, onStepFocus]);
+  }, [visible, pulseScale, spotlightVisible, tooltipOpacity, tooltipTranslateY, onStepFocus]);
 
   // Measure a single target once per step change (outside the animation loop)
   // and clamp coordinates within screen insets.
@@ -420,6 +426,7 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
               spotY.value = nextRect.y;
               spotW.value = nextRect.width;
               spotH.value = nextRect.height;
+              spotlightVisible.value = 1;
             } else {
               spotX.value = withTiming(nextRect.x, SPOTLIGHT_TIMING);
               spotY.value = withTiming(nextRect.y, SPOTLIGHT_TIMING);
@@ -453,6 +460,7 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
       spotY,
       spotW,
       spotH,
+      spotlightVisible,
     ]
   );
 
@@ -461,7 +469,7 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
     if (!visible) return;
 
     tooltipOpacity.value = 0;
-    tooltipTranslateY.value = 6;
+    tooltipTranslateY.value = 8;
     tooltipOpacity.value = withTiming(1, TOOLTIP_TIMING);
     tooltipTranslateY.value = withTiming(0, TOOLTIP_TIMING);
 
@@ -498,8 +506,8 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
   const animatedMaskProps = useAnimatedProps(() => ({
     x: spotX.value,
     y: spotY.value,
-    width: spotW.value,
-    height: spotH.value,
+    width: spotlightVisible.value ? spotW.value : 0,
+    height: spotlightVisible.value ? spotH.value : 0,
   }));
 
   const animatedRingStyle = useAnimatedStyle(() => {
@@ -508,6 +516,7 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
     const translateX = spotX.value + (spotW.value - RING_BASE_WIDTH) / 2;
     const translateY = spotY.value + (spotH.value - RING_BASE_HEIGHT) / 2;
     return {
+      opacity: spotlightVisible.value,
       transform: [{ translateX }, { translateY }, { scaleX }, { scaleY }],
     };
   });
@@ -593,7 +602,6 @@ const SpotlightTourComponent: React.FC<SpotlightTourProps> = ({
       <SpotlightOverlay
         containerWidth={containerWidth}
         containerHeight={containerHeight}
-        hasTarget={rect !== null}
         animatedMaskProps={animatedMaskProps}
         animatedRingStyle={animatedRingStyle}
         styles={styles}
