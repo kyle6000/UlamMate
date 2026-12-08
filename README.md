@@ -95,3 +95,5 @@ UlamMate/
 ## 👤 Author
 
 **Kyle Franco T. Benjamin** (`@isoldexyz`)
+![Total Downloads](https://img.shields.io/github/downloads/kyle6000/UlamMate-app/total)
+
