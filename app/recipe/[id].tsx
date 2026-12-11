@@ -594,48 +594,27 @@ export default function RecipeDetailScreen() {
             </View>
 
             <View style={styles.scalerControlsCol}>
-              {/* Stepper */}
+              {/* Pax Stepper */}
               <View style={styles.stepperBox}>
                 <TouchableOpacity
                   activeOpacity={0.75}
                   delayPressIn={0}
                   onPress={() => setTargetServings((prev) => Math.max(1, prev - 1))}
                   style={styles.stepperBtn}
-                  accessibilityLabel="Decrease servings"
+                  accessibilityLabel="Decrease pax"
                 >
                   <Ionicons name="remove" size={16} color={colors.textPrimary} />
                 </TouchableOpacity>
-                <Text style={styles.stepperValue}>{targetServings}</Text>
+                <Text style={styles.stepperValue}>{targetServings} pax</Text>
                 <TouchableOpacity
                   activeOpacity={0.75}
                   delayPressIn={0}
                   onPress={() => setTargetServings((prev) => Math.min(20, prev + 1))}
                   style={styles.stepperBtn}
-                  accessibilityLabel="Increase servings"
+                  accessibilityLabel="Increase pax"
                 >
                   <Ionicons name="add" size={16} color={colors.textPrimary} />
                 </TouchableOpacity>
-              </View>
-
-              {/* Quick 1x / 2x / 3x Chips */}
-              <View style={styles.multiplierToggle}>
-                {[1, 2, 3].map((mult) => {
-                  const presetServings = Math.min(20, baseServings * mult);
-                  const active = targetServings === presetServings;
-                  return (
-                    <TouchableOpacity
-                      key={mult}
-                      activeOpacity={0.75}
-                      delayPressIn={0}
-                      onPress={() => setTargetServings(presetServings)}
-                      style={[styles.multBtn, active && styles.multBtnActive]}
-                    >
-                      <Text style={[styles.multBtnText, active && styles.multBtnTextActive]}>
-                        {mult}x
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
               </View>
             </View>
           </View>
@@ -1335,9 +1314,9 @@ const createStyles = (colors: ThemeColors) =>
     justifyContent: 'center',
   },
   stepperValue: {
-    minWidth: 24,
+    minWidth: 48,
     textAlign: 'center',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
     color: colors.textPrimary,
   },
