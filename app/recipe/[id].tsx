@@ -19,15 +19,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import { speakText, stopSpeaking } from '../../src/utils/speech';
-import { MealSlot, Recipe, RecipeIngredient } from '../../src/types';
+import { Recipe, RecipeIngredient } from '../../src/types';
 import {
   deleteCustomRecipe,
   getRecipeById,
   useBookmarks,
   recordCookingLog,
-  setMealPlanSlot,
 } from '../../src/db';
-import { DAYS_OF_WEEK, MEAL_SLOT_META } from '../../src/utils/mealPlanner';
 import { StepTimer } from '../../src/components/StepTimer';
 import { SubstituteModal } from '../../src/components/SubstituteModal';
 import { TroubleshootModal } from '../../src/components/TroubleshootModal';
@@ -60,12 +58,6 @@ export default function RecipeDetailScreen() {
 
   // Scaler: arbitrary target servings (defaults to recipe.servings on load)
   const [targetServings, setTargetServings] = useState<number>(4);
-
-  // Add to #Plano modal state
-  const [addToPlanoVisible, setAddToPlanoVisible] = useState(false);
-  const [planDayIndex, setPlanDayIndex] = useState(0);
-  const [planSlot, setPlanSlot] = useState<MealSlot>('tanghalian');
-  const [planoToast, setPlanoToast] = useState<string | null>(null);
 
   // Multi-ingredient substitute state (stores built-in originals so user can restore any/all anytime)
   const [activeSwaps, setActiveSwaps] = useState<Record<string, ActiveSwap>>({});
@@ -284,22 +276,6 @@ export default function RecipeDetailScreen() {
         return formatNum(num * multiplier);
       }
     );
-  };
-
-  const handleAddToPlano = async () => {
-    await setMealPlanSlot(planDayIndex, planSlot, recipe.id);
-    if (Platform.OS !== 'web') {
-      try {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch {
-        // ignore
-      }
-    }
-    const slotLabel =
-      MEAL_SLOT_META.find((m) => m.slot === planSlot)?.label ?? planSlot;
-    setAddToPlanoVisible(false);
-    setPlanoToast(`Added to #Plano · ${DAYS_OF_WEEK[planDayIndex]} ${slotLabel}`);
-    setTimeout(() => setPlanoToast(null), 3000);
   };
 
   const currentStep = recipe.steps[currentStepIndex];
@@ -765,13 +741,6 @@ export default function RecipeDetailScreen() {
             })}
           </View>
 
-          {planoToast && (
-            <View style={styles.planoToastBanner}>
-              <Ionicons name="checkmark-circle" size={16} color={colors.successText} />
-              <Text style={styles.planoToastText}>{planoToast}</Text>
-            </View>
-          )}
-
           {/* Action Row */}
           <View style={styles.overviewActionRow}>
             <TouchableOpacity
@@ -784,16 +753,6 @@ export default function RecipeDetailScreen() {
               <Text style={styles.startCookingBtnText}>
                 Start Cooking Step-by-Step
               </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              delayPressIn={0}
-              onPress={() => setAddToPlanoVisible(true)}
-              style={styles.addToPlanoBtn}
-            >
-              <Ionicons name="calendar-outline" size={18} color={colors.accentGreenDark} />
-              <Text style={styles.addToPlanoBtnText}>Add to #Plano</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -1027,82 +986,6 @@ export default function RecipeDetailScreen() {
         troubleshooting={recipe.troubleshooting}
         onClose={() => setTroubleshootVisible(false)}
       />
-
-      {/* Add to #Plano Modal */}
-      <Modal
-        visible={addToPlanoVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setAddToPlanoVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.planoModalCard}>
-            <Text style={styles.planoModalTitle}>Add to #Plano</Text>
-            <Text style={styles.planoModalSub}>
-              Schedule {recipe.title} ({targetServings} servings · ~₱{scaledCostPhp})
-            </Text>
-
-            <Text style={styles.planoPickerLabel}>Day of Week</Text>
-            <View style={styles.planoDayGrid}>
-              {DAYS_OF_WEEK.map((day, idx) => {
-                const active = planDayIndex === idx;
-                return (
-                  <TouchableOpacity
-                    key={day}
-                    activeOpacity={0.75}
-                    delayPressIn={0}
-                    onPress={() => setPlanDayIndex(idx)}
-                    style={[styles.planoChip, active && styles.planoChipActive]}
-                  >
-                    <Text style={[styles.planoChipText, active && styles.planoChipTextActive]}>
-                      {day}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <Text style={styles.planoPickerLabel}>Meal Slot</Text>
-            <View style={styles.planoSlotRow}>
-              {MEAL_SLOT_META.map(({ slot, label }) => {
-                const active = planSlot === slot;
-                return (
-                  <TouchableOpacity
-                    key={slot}
-                    activeOpacity={0.75}
-                    delayPressIn={0}
-                    onPress={() => setPlanSlot(slot)}
-                    style={[styles.planoChip, { flex: 1 }, active && styles.planoChipActive]}
-                  >
-                    <Text style={[styles.planoChipText, active && styles.planoChipTextActive]}>
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <View style={styles.planoModalActions}>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => setAddToPlanoVisible(false)}
-                style={styles.planoCancelBtn}
-              >
-                <Text style={styles.planoCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                delayPressIn={0}
-                onPress={handleAddToPlano}
-                style={styles.planoConfirmBtn}
-              >
-                <Ionicons name="checkmark" size={16} color={colors.white} />
-                <Text style={styles.planoConfirmText}>Save to Plan</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       {/* Timer Running Back Confirmation Modal */}
       <Modal
@@ -1639,136 +1522,6 @@ const createStyles = (colors: ThemeColors) =>
     fontSize: 14,
     fontWeight: '700',
     color: colors.danger,
-  },
-  addToPlanoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.accentGreenLight,
-    borderRadius: 14,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: colors.successBorder,
-  },
-  addToPlanoBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.accentGreenDark,
-  },
-  planoToastBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.successSoft,
-    borderColor: colors.successBorder,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 12,
-  },
-  planoToastText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.successText,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  planoModalCard: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: colors.borderWarm,
-  },
-  planoModalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-  planoModalSub: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 4,
-    marginBottom: 14,
-  },
-  planoPickerLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    marginBottom: 8,
-    marginTop: 6,
-  },
-  planoDayGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 10,
-  },
-  planoSlotRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 18,
-  },
-  planoChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: colors.surfaceSoft,
-    borderWidth: 1,
-    borderColor: colors.borderWarm,
-    alignItems: 'center',
-  },
-  planoChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  planoChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  planoChipTextActive: {
-    color: colors.white,
-  },
-  planoModalActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  planoCancelBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceSoft,
-    alignItems: 'center',
-  },
-  planoCancelText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  planoConfirmBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  planoConfirmText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.white,
   },
   cookingModeContainer: {
     flex: 1,
