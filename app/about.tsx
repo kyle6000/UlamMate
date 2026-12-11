@@ -14,6 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeColors } from '../src/constants/theme';
 import { useTheme } from '../src/context/ThemeContext';
+import { useSideNav } from '../src/context/SideNavContext';
 import { ScreenBackButton } from '../src/components/ScreenBackButton';
 import {
   disableMealNotifications,
@@ -25,6 +26,7 @@ import {
 export default function AboutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { openDrawer } = useSideNav();
   const { colors, shadows, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [notifsEnabled, setNotifsEnabled] = useState(false);
@@ -93,7 +95,10 @@ export default function AboutScreen() {
         {/* Header with Back to Menu Button */}
         <View style={styles.header}>
           <ScreenBackButton
-            onPress={() => router.back()}
+            onPress={() => {
+              router.back();
+              requestAnimationFrame(() => openDrawer());
+            }}
             label="Back to Menu"
             style={styles.backBtnMargin}
           />

@@ -19,6 +19,7 @@ import { BasicsGuide } from '../../src/types';
 import { getBasicsGuides } from '../../src/db';
 import { ThemeColors } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
+import { useSideNav } from '../../src/context/SideNavContext';
 import { ScreenBackButton } from '../../src/components/ScreenBackButton';
 
 if (
@@ -203,10 +204,12 @@ export default function BasicsScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const guides = getBasicsGuides();
   const [expandedIds, setExpandedIds] = useState<string[]>(['perfect-rice']);
+  const { openDrawer } = useSideNav();
 
   const handleBackToMenu = useCallback(() => {
     router.back();
-  }, [router]);
+    requestAnimationFrame(() => openDrawer());
+  }, [openDrawer, router]);
 
   useFocusEffect(
     useCallback(() => {
