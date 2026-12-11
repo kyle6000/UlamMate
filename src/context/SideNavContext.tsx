@@ -23,6 +23,7 @@ import { useTheme, ThemeMode } from './ThemeContext';
 
 interface SideNavContextValue {
   openDrawer: () => void;
+  openDrawerImmediate: () => void;
   closeDrawer: (onDone?: () => void) => void;
 }
 
@@ -81,6 +82,12 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, [drawerBackdrop, drawerSlide, drawerWidth]);
 
+  const openDrawerImmediate = useCallback(() => {
+    drawerSlide.value = 0;
+    drawerBackdrop.value = 1;
+    setDrawerVisible(true);
+  }, [drawerBackdrop, drawerSlide]);
+
   const closeDrawer = useCallback(
     (onDone?: () => void) => {
       if (!drawerVisible) {
@@ -123,7 +130,7 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   return (
-    <SideNavContext.Provider value={{ openDrawer, closeDrawer }}>
+    <SideNavContext.Provider value={{ openDrawer, openDrawerImmediate, closeDrawer }}>
       {children}
       {drawerVisible && (
         <View style={styles.drawerOverlay} pointerEvents="auto">

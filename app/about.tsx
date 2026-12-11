@@ -26,7 +26,7 @@ import {
 export default function AboutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { openDrawer } = useSideNav();
+  const { openDrawerImmediate } = useSideNav();
   const { colors, shadows, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [notifsEnabled, setNotifsEnabled] = useState(false);
@@ -96,8 +96,8 @@ export default function AboutScreen() {
         <View style={styles.header}>
           <ScreenBackButton
             onPress={() => {
+              openDrawerImmediate();
               router.back();
-              requestAnimationFrame(() => openDrawer());
             }}
             label="Back to Menu"
             style={styles.backBtnMargin}

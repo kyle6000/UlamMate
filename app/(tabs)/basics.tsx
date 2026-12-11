@@ -204,12 +204,12 @@ export default function BasicsScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const guides = getBasicsGuides();
   const [expandedIds, setExpandedIds] = useState<string[]>(['perfect-rice']);
-  const { openDrawer } = useSideNav();
+  const { openDrawerImmediate } = useSideNav();
 
   const handleBackToMenu = useCallback(() => {
+    openDrawerImmediate();
     router.back();
-    requestAnimationFrame(() => openDrawer());
-  }, [openDrawer, router]);
+  }, [openDrawerImmediate, router]);
 
   useFocusEffect(
     useCallback(() => {
