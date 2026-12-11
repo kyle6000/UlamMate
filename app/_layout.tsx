@@ -208,6 +208,7 @@ function RootLayoutContent() {
                   presentation: 'card',
                   freezeOnBlur: true,
                   animation: 'slide_from_right',
+                  contentStyle: { backgroundColor: colors.background },
                 }}
               />
               <Stack.Screen

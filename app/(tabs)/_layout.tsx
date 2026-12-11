@@ -5,6 +5,7 @@ import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookmarks } from '../../src/db';
 import { useTheme } from '../../src/context/ThemeContext';
+import { useSideNav } from '../../src/context/SideNavContext';
 import { useSpotlightTargets } from '../../src/context/SpotlightContext';
 import { SpotlightTargetKey } from '../../src/components/onboarding/SpotlightTour';
 
@@ -56,6 +57,7 @@ export default function TabLayout() {
   const isSmallPhone = windowWidth < 360;
   const { bookmarks } = useBookmarks();
   const { colors } = useTheme();
+  const { closeDrawer } = useSideNav();
   const spotlightTargets = useSpotlightTargets();
   const bookmarkCount = bookmarks.length > 0 ? bookmarks.length : undefined;
 
@@ -82,6 +84,9 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      screenListeners={{
+        tabPress: () => closeDrawer(),
+      }}
       screenOptions={{
         headerShown: false,
         animation: 'none',

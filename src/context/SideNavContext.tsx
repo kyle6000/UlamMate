@@ -1,8 +1,5 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useState } from 'react';
 import {
-  Animated,
-  Easing,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -11,6 +8,13 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -61,49 +65,55 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(width * 0.75, 400);
   const [drawerVisible, setDrawerVisible] = useState(false);
-  const drawerSlide = useRef(new Animated.Value(280)).current;
-  const drawerBackdrop = useRef(new Animated.Value(0)).current;
+  const drawerSlide = useSharedValue(drawerWidth);
+  const drawerBackdrop = useSharedValue(0);
 
   const openDrawer = useCallback(() => {
     setDrawerVisible(true);
-    drawerSlide.setValue(280);
-    drawerBackdrop.setValue(0);
-    Animated.parallel([
-      Animated.timing(drawerSlide, {
-        toValue: 0,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(drawerBackdrop, {
-        toValue: 1,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [drawerBackdrop, drawerSlide]);
+    drawerSlide.value = drawerWidth;
+    drawerBackdrop.value = 0;
+    drawerSlide.value = withTiming(0, {
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+    });
+    drawerBackdrop.value = withTiming(1, {
+      duration: 240,
+    });
+  }, [drawerBackdrop, drawerSlide, drawerWidth]);
 
   const closeDrawer = useCallback(
     (onDone?: () => void) => {
-      Animated.parallel([
-        Animated.timing(drawerSlide, {
-          toValue: 280,
+      if (!drawerVisible) {
+        if (onDone) onDone();
+        return;
+      }
+      drawerSlide.value = withTiming(
+        drawerWidth,
+        {
           duration: 200,
           easing: Easing.in(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(drawerBackdrop, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        setDrawerVisible(false);
-        if (onDone) onDone();
-      });
+        },
+        (finished) => {
+          if (finished) {
+            runOnJS(setDrawerVisible)(false);
+            if (onDone) {
+              runOnJS(onDone)();
+            }
+          }
+        }
+      );
+      drawerBackdrop.value = withTiming(0, { duration: 200 });
     },
-    [drawerBackdrop, drawerSlide]
+    [drawerBackdrop, drawerSlide, drawerVisible, drawerWidth]
   );
+
+  const backdropAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: drawerBackdrop.value,
+  }));
+
+  const panelAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: drawerSlide.value }],
+  }));
 
   const handleSelectTheme = (mode: ThemeMode) => {
     if (Platform.OS !== 'web') {
@@ -115,18 +125,13 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
   return (
     <SideNavContext.Provider value={{ openDrawer, closeDrawer }}>
       {children}
-      <Modal
-        visible={drawerVisible}
-        transparent
-        animationType="none"
-        statusBarTranslucent
-        onRequestClose={() => closeDrawer()}
-      >
-        <View style={styles.drawerOverlay}>
+      {drawerVisible && (
+        <View style={styles.drawerOverlay} pointerEvents="auto">
           <Animated.View
             style={[
               styles.drawerBackdrop,
-              { backgroundColor: colors.overlay, opacity: drawerBackdrop },
+              { backgroundColor: colors.overlay },
+              backdropAnimatedStyle,
             ]}
           >
             <Pressable style={StyleSheet.absoluteFill} onPress={() => closeDrawer()} />
@@ -141,8 +146,8 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 borderLeftColor: colors.border,
                 paddingTop: insets.top + 18,
                 paddingBottom: insets.bottom + 24,
-                transform: [{ translateX: drawerSlide }],
               },
+              panelAnimatedStyle,
             ]}
           >
             <View style={[styles.drawerHeader, { borderBottomColor: colors.border }]}>
@@ -168,7 +173,7 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   styles.drawerItem,
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
-                onPress={() => closeDrawer(() => router.push('/(tabs)/basics'))}
+                onPress={() => router.push('/(tabs)/basics')}
               >
                 <View style={[styles.drawerItemIcon, { backgroundColor: colors.warningSoft }]}>
                   <Ionicons name="book-outline" size={20} color={colors.warning} />
@@ -190,7 +195,7 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   styles.drawerItem,
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
-                onPress={() => closeDrawer(() => router.push('/about'))}
+                onPress={() => router.push('/about')}
               >
                 <View style={[styles.drawerItemIcon, { backgroundColor: colors.primarySoft }]}>
                   <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
@@ -277,7 +282,7 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
             </View>
           </Animated.View>
         </View>
-      </Modal>
+      )}
     </SideNavContext.Provider>
   );
 };
@@ -291,7 +296,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   drawerOverlay: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 9999,
+    elevation: 9999,
     flexDirection: 'row',
     justifyContent: 'flex-end',
   },

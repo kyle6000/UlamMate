@@ -14,7 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeColors } from '../src/constants/theme';
 import { useTheme } from '../src/context/ThemeContext';
-import { useSideNav } from '../src/context/SideNavContext';
+import { ScreenBackButton } from '../src/components/ScreenBackButton';
 import {
   disableMealNotifications,
   enableMealNotifications,
@@ -25,7 +25,6 @@ import {
 export default function AboutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { openDrawer } = useSideNav();
   const { colors, shadows, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [notifsEnabled, setNotifsEnabled] = useState(false);
@@ -93,17 +92,11 @@ export default function AboutScreen() {
       >
         {/* Header with Back to Menu Button */}
         <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => {
-              router.replace('/(tabs)');
-              requestAnimationFrame(() => openDrawer());
-            }}
-            style={styles.backRow}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
-            <Text style={styles.backText}>Back to Menu</Text>
-          </TouchableOpacity>
+          <ScreenBackButton
+            onPress={() => router.back()}
+            label="Back to Menu"
+            style={styles.backBtnMargin}
+          />
           <Text style={styles.headerTitle}>About UlamMate</Text>
           <Text style={styles.headerSubtitle}>
             Your everyday Filipino cooking companion and recipe guide.
@@ -238,17 +231,8 @@ const createStyles = (colors: ThemeColors) =>
     paddingBottom: 6,
     paddingHorizontal: 4,
   },
-  backRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  backBtnMargin: {
     marginBottom: 8,
-    alignSelf: 'flex-start',
-  },
-  backText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textPrimary,
   },
   headerTitle: {
     fontSize: 22,

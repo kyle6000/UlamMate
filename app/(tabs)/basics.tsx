@@ -19,7 +19,7 @@ import { BasicsGuide } from '../../src/types';
 import { getBasicsGuides } from '../../src/db';
 import { ThemeColors } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
-import { useSideNav } from '../../src/context/SideNavContext';
+import { ScreenBackButton } from '../../src/components/ScreenBackButton';
 
 if (
   Platform.OS === 'android' &&
@@ -204,12 +204,9 @@ export default function BasicsScreen() {
   const guides = getBasicsGuides();
   const [expandedIds, setExpandedIds] = useState<string[]>(['perfect-rice']);
 
-  const { openDrawer } = useSideNav();
-
   const handleBackToMenu = useCallback(() => {
-    router.replace('/(tabs)');
-    requestAnimationFrame(() => openDrawer());
-  }, [openDrawer, router]);
+    router.back();
+  }, [router]);
 
   useFocusEffect(
     useCallback(() => {
@@ -269,14 +266,11 @@ export default function BasicsScreen() {
             },
           ]}
         >
-          <TouchableOpacity
+          <ScreenBackButton
             onPress={handleBackToMenu}
-            activeOpacity={0.8}
-            style={styles.backBtn}
-          >
-            <Ionicons name="arrow-back" size={17} color={colors.textPrimary} />
-            <Text style={styles.backBtnText}>Back to Menu</Text>
-          </TouchableOpacity>
+            label="Back to Menu"
+            style={styles.backBtnMargin}
+          />
           <Text style={styles.headerTitle}>Kitchen Skills</Text>
           <Text style={styles.headerSubtitle}>
             Essential kitchen skills explained simply for first-time cooks.
@@ -317,23 +311,8 @@ const createStyles = (colors: ThemeColors) =>
     paddingTop: 8,
     paddingBottom: 14,
   },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+  backBtnMargin: {
     marginBottom: 10,
-  },
-  backBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textPrimary,
   },
   headerTitle: {
     fontSize: 22,

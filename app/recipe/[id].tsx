@@ -33,6 +33,7 @@ import { ThemeColors } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useResponsive } from '../../src/hooks/useResponsive';
 import { getRecipeImage } from '../../src/constants/recipeImages';
+import { ScreenBackButton } from '../../src/components/ScreenBackButton';
 import {
   ActiveSwap,
   applyIngredientSwapsToText,
@@ -373,17 +374,12 @@ export default function RecipeDetailScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       {/* Top Navigation Bar (equal left/right widths so Screen Awake ON is truly centered) */}
       <View style={styles.navBar}>
-        <View style={[styles.navSideLeft, isCompact && { width: 76 }]}>
-          <TouchableOpacity onPress={handleBackPress} style={styles.navBackBtn}>
-            <Ionicons
-              name={mode === 'cooking' ? 'chevron-back' : 'arrow-back'}
-              size={22}
-              color={colors.textCharcoal}
-            />
-            <Text style={styles.navBackText}>
-              {mode === 'cooking' ? 'Overview' : 'Back'}
-            </Text>
-          </TouchableOpacity>
+        <View style={[styles.navSideLeft, isCompact && { width: 96 }]}>
+          <ScreenBackButton
+            onPress={handleBackPress}
+            label={mode === 'cooking' ? 'Overview' : 'Back'}
+            iconName={mode === 'cooking' ? 'chevron-back' : 'arrow-back'}
+          />
         </View>
 
         <View style={styles.navCenter}>
