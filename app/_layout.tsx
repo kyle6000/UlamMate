@@ -208,6 +208,18 @@ function RootLayoutContent() {
                   presentation: 'card',
                   freezeOnBlur: true,
                   animation: 'slide_from_right',
+                  gestureEnabled: true,
+                  contentStyle: { backgroundColor: colors.background },
+                }}
+              />
+              <Stack.Screen
+                name="basics"
+                options={{
+                  headerShown: false,
+                  presentation: 'card',
+                  freezeOnBlur: true,
+                  animation: 'slide_from_right',
+                  gestureEnabled: true,
                   contentStyle: { backgroundColor: colors.background },
                 }}
               />

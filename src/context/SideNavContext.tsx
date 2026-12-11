@@ -180,7 +180,7 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   styles.drawerItem,
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
-                onPress={() => closeDrawer(() => router.push('/(tabs)/basics'))}
+                onPress={() => closeDrawer(() => router.push('/basics'))}
               >
                 <View style={[styles.drawerItemIcon, { backgroundColor: colors.warningSoft }]}>
                   <Ionicons name="book-outline" size={20} color={colors.warning} />

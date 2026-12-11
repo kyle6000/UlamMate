@@ -179,13 +179,6 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="basics"
-        options={{
-          href: null,
-          title: 'Skills',
-        }}
-      />
-      <Tabs.Screen
         name="saved"
         options={{
           title: 'Favorites',

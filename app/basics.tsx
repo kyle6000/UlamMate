@@ -15,12 +15,12 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { BasicsGuide } from '../../src/types';
-import { getBasicsGuides } from '../../src/db';
-import { ThemeColors } from '../../src/constants/theme';
-import { useTheme } from '../../src/context/ThemeContext';
-import { useSideNav } from '../../src/context/SideNavContext';
-import { ScreenBackButton } from '../../src/components/ScreenBackButton';
+import { BasicsGuide } from '../src/types';
+import { getBasicsGuides } from '../src/db';
+import { ThemeColors } from '../src/constants/theme';
+import { useTheme } from '../src/context/ThemeContext';
+import { useSideNav } from '../src/context/SideNavContext';
+import { ScreenBackButton } from '../src/components/ScreenBackButton';
 
 if (
   Platform.OS === 'android' &&
