@@ -289,7 +289,8 @@ export function buildPalengkeChecklist(
   recipes: Recipe[],
   pantryIds: string[],
   customPantryItems: PantryItem[],
-  checkedMap: Record<string, boolean>
+  checkedMap: Record<string, boolean>,
+  customPricesMap: Record<string, number> = {}
 ): {
   missingByCategory: Record<PalengkeCategory, PalengkeChecklistItem[]>;
   categorySubtotals: Record<PalengkeCategory, number>;
@@ -368,11 +369,18 @@ export function buildPalengkeChecklist(
   let totalMarketBudgetPhp = 0;
 
   for (const entry of aggregated.values()) {
-    const { buyingAmount, estimatedCostPhp } = normalizeAndPriceIngredient(
-      { id: entry.itemKey, name: entry.name },
-      entry.parsedAmounts,
-      entry.category
-    );
+    const { buyingAmount, estimatedCostPhp: defaultEstimatedCostPhp } =
+      normalizeAndPriceIngredient(
+        { id: entry.itemKey, name: entry.name },
+        entry.parsedAmounts,
+        entry.category
+      );
+    const customPrice = customPricesMap[entry.itemKey];
+    const hasCustomPrice =
+      typeof customPrice === 'number' && Number.isFinite(customPrice) && customPrice >= 0;
+    const estimatedCostPhp = hasCustomPrice
+      ? Math.round(customPrice)
+      : defaultEstimatedCostPhp;
     const isChecked = Boolean(checkedMap[entry.itemKey]);
     const item: PalengkeChecklistItem = {
       itemKey: entry.itemKey,
@@ -380,6 +388,8 @@ export function buildPalengkeChecklist(
       amount: buyingAmount,
       category: entry.category,
       estimatedCostPhp,
+      defaultEstimatedCostPhp,
+      hasCustomPrice,
       isChecked,
       inPantry: entry.inPantry,
       recipeCount: entry.recipeCount,

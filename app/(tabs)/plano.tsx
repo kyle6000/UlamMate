@@ -26,12 +26,15 @@ import {
 } from '../../src/types';
 import {
   getAllRecipes,
+  getCustomPalengkePrices,
   getCustomPantryItems,
   getMealPlans,
   getPalengkeChecklistState,
   getSavedOnboardingPrefs,
   getUserPantryItemIds,
+  resetCustomPalengkePrice,
   saveAllMealPlans,
+  setCustomPalengkePrice,
   setMealPlanSlot,
   setPalengkeItemChecked,
   clearMealPlans,
@@ -123,7 +126,12 @@ export default function PlanoScreen() {
   const [pantryIds, setPantryIds] = useState<string[]>([]);
   const [customPantry, setCustomPantry] = useState<PantryItem[]>([]);
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>({});
+  const [customPricesMap, setCustomPricesMap] = useState<Record<string, number>>({});
   const [showInPantry, setShowInPantry] = useState<boolean>(false);
+
+  // Edit Palengke Price Modal
+  const [editingPriceItem, setEditingPriceItem] = useState<PalengkeChecklistItem | null>(null);
+  const [priceInput, setPriceInput] = useState('');
 
   // Recipe Picker Modal
   const [pickerSlot, setPickerSlot] = useState<MealSlot | null>(null);
@@ -131,19 +139,21 @@ export default function PlanoScreen() {
 
   const loadData = useCallback(async () => {
     try {
-      const [allRecipes, mealPlans, uPantry, cPantry, checkState] =
+      const [allRecipes, mealPlans, uPantry, cPantry, checkState, customPrices] =
         await Promise.all([
           getAllRecipes(),
           getMealPlans(),
           getUserPantryItemIds(),
           getCustomPantryItems(),
           getPalengkeChecklistState(),
+          getCustomPalengkePrices(),
         ]);
       setRecipes(allRecipes);
       setPlans(mealPlans);
       setPantryIds(uPantry);
       setCustomPantry(cPantry);
       setCheckedMap(checkState);
+      setCustomPricesMap(customPrices);
     } catch (e) {
       console.warn('Error loading Plano data:', e);
     }
@@ -256,10 +266,46 @@ export default function PlanoScreen() {
         recipes,
         pantryIds,
         customPantry,
-        checkedMap
+        checkedMap,
+        customPricesMap
       ),
-    [plans, recipes, pantryIds, customPantry, checkedMap]
+    [plans, recipes, pantryIds, customPantry, checkedMap, customPricesMap]
   );
+
+  const handleOpenPriceEditor = (item: PalengkeChecklistItem) => {
+    setEditingPriceItem(item);
+    setPriceInput(String(item.estimatedCostPhp));
+  };
+
+  const handleSaveCustomPrice = async () => {
+    if (!editingPriceItem) return;
+    const parsed = parseFloat(priceInput.replace(/[^0-9.]/g, ''));
+    if (!Number.isFinite(parsed) || parsed < 0) return;
+    const rounded = Math.round(parsed * 100) / 100;
+    const key = editingPriceItem.itemKey;
+    setEditingPriceItem(null);
+    setCustomPricesMap((prev) => ({ ...prev, [key]: rounded }));
+    await setCustomPalengkePrice(key, rounded);
+    if (Platform.OS !== 'web') {
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const handleResetCustomPrice = async () => {
+    if (!editingPriceItem) return;
+    const key = editingPriceItem.itemKey;
+    setEditingPriceItem(null);
+    setCustomPricesMap((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    await resetCustomPalengkePrice(key);
+  };
 
   const filteredPickerRecipes = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
@@ -680,14 +726,37 @@ export default function PlanoScreen() {
                               </Text>
                             )}
                           </View>
-                          <Text
+                          <TouchableOpacity
+                            activeOpacity={0.75}
+                            delayPressIn={0}
+                            onPress={() => handleOpenPriceEditor(item)}
                             style={[
-                              styles.checkPrice,
-                              item.isChecked && styles.checkPriceDone,
+                              styles.priceEditPill,
+                              item.hasCustomPrice && styles.priceEditPillCustom,
                             ]}
+                            accessibilityLabel={`Edit price for ${item.name}`}
                           >
-                            ~₱{item.estimatedCostPhp}
-                          </Text>
+                            <Text
+                              style={[
+                                styles.checkPrice,
+                                item.isChecked && styles.checkPriceDone,
+                                item.hasCustomPrice && !item.isChecked && styles.checkPriceCustom,
+                              ]}
+                            >
+                              {item.hasCustomPrice ? `₱${item.estimatedCostPhp}` : `~₱${item.estimatedCostPhp}`}
+                            </Text>
+                            <Ionicons
+                              name="create-outline"
+                              size={12}
+                              color={
+                                item.isChecked
+                                  ? colors.textMuted
+                                  : item.hasCustomPrice
+                                  ? colors.successText
+                                  : colors.textSecondary
+                              }
+                            />
+                          </TouchableOpacity>
                         </TouchableOpacity>
                       ))}
                     </View>
@@ -815,6 +884,76 @@ export default function PlanoScreen() {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ paddingBottom: 16 }}
             />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit Local Palengke Price Modal */}
+      <Modal
+        visible={!!editingPriceItem}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingPriceItem(null)}
+      >
+        <View style={styles.priceModalBackdrop}>
+          <View style={styles.priceModalCard}>
+            <Text style={styles.priceModalTitle}>Edit Palengke Price</Text>
+            {editingPriceItem && (
+              <>
+                <Text style={styles.priceModalSub}>
+                  {editingPriceItem.name} · {editingPriceItem.amount}
+                </Text>
+                <Text style={styles.priceModalDefault}>
+                  Default estimate: ~₱
+                  {editingPriceItem.defaultEstimatedCostPhp ??
+                    editingPriceItem.estimatedCostPhp}
+                </Text>
+
+                <View style={styles.priceInputWrap}>
+                  <Text style={styles.priceInputPrefix}>₱</Text>
+                  <TextInput
+                    value={priceInput}
+                    onChangeText={setPriceInput}
+                    keyboardType="decimal-pad"
+                    placeholder="0"
+                    placeholderTextColor={colors.textMuted}
+                    style={styles.priceInputField}
+                    autoFocus
+                    selectTextOnFocus
+                  />
+                </View>
+
+                <View style={styles.priceModalActions}>
+                  {editingPriceItem.hasCustomPrice && (
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      delayPressIn={0}
+                      onPress={handleResetCustomPrice}
+                      style={styles.priceResetBtn}
+                    >
+                      <Text style={styles.priceResetText}>Reset</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    delayPressIn={0}
+                    onPress={() => setEditingPriceItem(null)}
+                    style={styles.priceCancelBtn}
+                  >
+                    <Text style={styles.priceCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    delayPressIn={0}
+                    onPress={handleSaveCustomPrice}
+                    style={styles.priceSaveBtn}
+                  >
+                    <Ionicons name="checkmark" size={16} color={colors.white} />
+                    <Text style={styles.priceSaveText}>Save</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
           </View>
         </View>
       </Modal>
@@ -1251,6 +1390,128 @@ const createStyles = (colors: ThemeColors) =>
   },
   qtyPillTextDone: {
     color: colors.textMuted,
+  },
+  priceEditPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: colors.borderWarm,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  priceEditPillCustom: {
+    backgroundColor: colors.successSoft,
+    borderColor: colors.successBorder,
+  },
+  checkPriceCustom: {
+    color: colors.successText,
+  },
+  priceModalBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  priceModalCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: colors.borderWarm,
+  },
+  priceModalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  priceModalSub: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textCharcoal,
+    marginTop: 6,
+  },
+  priceModalDefault: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+    marginBottom: 14,
+  },
+  priceInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: colors.borderWarm,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 18,
+    gap: 6,
+  },
+  priceInputPrefix: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  priceInputField: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    padding: 0,
+  },
+  priceModalActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  priceResetBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: colors.mistakeBg,
+    borderWidth: 1,
+    borderColor: colors.mistakeBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  priceResetText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.danger,
+  },
+  priceCancelBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  priceCancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textSecondary,
+  },
+  priceSaveBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  priceSaveText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.white,
   },
   checkName: {
     fontSize: 14,

@@ -27,6 +27,7 @@ const STORAGE_KEYS = {
   SCHEMA_VERSION: 'ulammate_schema_v1',
   MEAL_PLANS: 'ulammate_meal_plans_v1',
   PALENGKE_CHECKLIST: 'ulammate_palengke_checklist_v1',
+  CUSTOM_PALENGKE_PRICES: 'ulammate_custom_palengke_prices_v1',
   ONBOARDING_PREFS: 'ulammate_onboarding_prefs_v1',
   THEME_MODE: 'ulammate_theme_mode_v1',
   HAS_COMPLETED_ONBOARDING: 'ulammate_has_completed_onboarding_v1',
@@ -175,6 +176,12 @@ export async function initDatabase(): Promise<void> {
           CREATE TABLE IF NOT EXISTS user_preferences (
             key TEXT PRIMARY KEY,
             value TEXT
+          );
+
+          CREATE TABLE IF NOT EXISTS custom_palengke_prices (
+            item_key TEXT PRIMARY KEY,
+            custom_price REAL NOT NULL,
+            updated_at TEXT NOT NULL
           );
         `);
 
@@ -1132,6 +1139,81 @@ export async function clearPalengkeChecklist(): Promise<void> {
   }
 
   await AsyncStorage.setItem(STORAGE_KEYS.PALENGKE_CHECKLIST, JSON.stringify({}));
+}
+
+/**
+ * Custom Local Palengke Prices persistence (custom_palengke_prices)
+ */
+export async function getCustomPalengkePrices(): Promise<Record<string, number>> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      const rows = (await sqliteDb.getAllAsync(
+        'SELECT item_key as itemKey, custom_price as customPrice FROM custom_palengke_prices'
+      )) as { itemKey: string; customPrice: number }[];
+      const map: Record<string, number> = {};
+      for (const r of rows) {
+        if (typeof r.customPrice === 'number' && Number.isFinite(r.customPrice)) {
+          map[r.itemKey] = r.customPrice;
+        }
+      }
+      return map;
+    } catch (e) {
+      console.warn('SQLite getCustomPalengkePrices error:', e);
+    }
+  }
+
+  try {
+    const json = await AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_PALENGKE_PRICES);
+    return json ? (JSON.parse(json) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function setCustomPalengkePrice(
+  itemKey: string,
+  customPrice: number
+): Promise<void> {
+  await initDatabase();
+  const normalizedPrice = Math.max(0, Math.round(customPrice * 100) / 100);
+  const updatedAt = new Date().toISOString();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.runAsync(
+        `INSERT OR REPLACE INTO custom_palengke_prices (item_key, custom_price, updated_at)
+         VALUES (?, ?, ?)`,
+        [itemKey, normalizedPrice, updatedAt]
+      );
+    } catch (e) {
+      console.warn('SQLite setCustomPalengkePrice error:', e);
+    }
+  }
+
+  const current = await getCustomPalengkePrices();
+  current[itemKey] = normalizedPrice;
+  await AsyncStorage.setItem(STORAGE_KEYS.CUSTOM_PALENGKE_PRICES, JSON.stringify(current));
+}
+
+export async function resetCustomPalengkePrice(itemKey: string): Promise<void> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.runAsync(
+        'DELETE FROM custom_palengke_prices WHERE item_key = ?',
+        [itemKey]
+      );
+    } catch (e) {
+      console.warn('SQLite resetCustomPalengkePrice error:', e);
+    }
+  }
+
+  const current = await getCustomPalengkePrices();
+  delete current[itemKey];
+  await AsyncStorage.setItem(STORAGE_KEYS.CUSTOM_PALENGKE_PRICES, JSON.stringify(current));
 }
 
 /**

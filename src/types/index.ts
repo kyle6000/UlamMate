@@ -127,6 +127,8 @@ export interface PalengkeChecklistItem {
   amount: string;
   category: PalengkeCategory;
   estimatedCostPhp: number;
+  defaultEstimatedCostPhp?: number;
+  hasCustomPrice?: boolean;
   isChecked: boolean;
   inPantry: boolean;
   recipeCount: number;
