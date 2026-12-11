@@ -173,7 +173,7 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   styles.drawerItem,
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
-                onPress={() => router.push('/(tabs)/basics')}
+                onPress={() => closeDrawer(() => router.push('/(tabs)/basics'))}
               >
                 <View style={[styles.drawerItemIcon, { backgroundColor: colors.warningSoft }]}>
                   <Ionicons name="book-outline" size={20} color={colors.warning} />
@@ -195,7 +195,7 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   styles.drawerItem,
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
-                onPress={() => router.push('/about')}
+                onPress={() => closeDrawer(() => router.push('/about'))}
               >
                 <View style={[styles.drawerItemIcon, { backgroundColor: colors.primarySoft }]}>
                   <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
