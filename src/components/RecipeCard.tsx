@@ -124,6 +124,11 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
               />
             )}
             <Text style={styles.pantryCardTitle}>{recipe.title}</Text>
+            {recipe.isCustom && (
+              <View style={styles.customBadge}>
+                <Text style={styles.customBadgeText}>Custom</Text>
+              </View>
+            )}
             <View style={styles.matchBadge}>
               <Text style={styles.matchBadgeText}>{matchPercentage}% match</Text>
             </View>
@@ -186,9 +191,16 @@ const RecipeCardComponent: React.FC<RecipeCardProps> = ({
 
           {/* Center Details */}
           <View style={styles.detailsCol}>
-            <Text style={styles.title} numberOfLines={1}>
-              {recipe.title}
-            </Text>
+            <View style={styles.titleRow}>
+              <Text style={styles.title} numberOfLines={1}>
+                {recipe.title}
+              </Text>
+              {recipe.isCustom && (
+                <View style={styles.customBadge}>
+                  <Text style={styles.customBadgeText}>Custom</Text>
+                </View>
+              )}
+            </View>
             <Text style={styles.subtitle} numberOfLines={1}>
               {recipe.subtitle}
             </Text>
@@ -269,10 +281,29 @@ const createStyles = (colors: ThemeColors) =>
     flex: 1,
     gap: 3,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   title: {
     fontSize: 15,
     fontWeight: '700',
     color: colors.textPrimary,
+    flexShrink: 1,
+  },
+  customBadge: {
+    backgroundColor: 'rgba(34, 197, 94, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.45)',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  customBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#22C55E',
   },
   subtitle: {
     fontSize: 12,

@@ -202,6 +202,33 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   styles.drawerItem,
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
+                onPress={() => closeDrawer(() => router.push('/backup' as any))}
+              >
+                <View
+                  style={[
+                    styles.drawerItemIcon,
+                    { backgroundColor: 'rgba(34, 197, 94, 0.14)' },
+                  ]}
+                >
+                  <Ionicons name="cloud-upload-outline" size={20} color="#22C55E" />
+                </View>
+                <View style={styles.drawerItemTextCol}>
+                  <Text style={[styles.drawerItemTitle, { color: colors.textPrimary }]}>
+                    Backup & Restore
+                  </Text>
+                  <Text style={[styles.drawerItemSub, { color: colors.textSecondary }]}>
+                    Export or import My Dishes
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={[
+                  styles.drawerItem,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
                 onPress={() => closeDrawer(() => router.push('/about'))}
               >
                 <View style={[styles.drawerItemIcon, { backgroundColor: colors.primarySoft }]}>

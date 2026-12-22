@@ -80,6 +80,7 @@ export default function DecideScreen() {
   const [selectedBudget, setSelectedBudget] = useState<string>('all');
   const [selectedTime, setSelectedTime] = useState<string>('all');
   const [selectedSkill, setSelectedSkill] = useState<string>('all');
+  const [myDishesOnly, setMyDishesOnly] = useState<boolean>(false);
 
   // Decide For Me Modal state
   const [decideModalVisible, setDecideModalVisible] = useState(false);
@@ -201,15 +202,16 @@ export default function DecideScreen() {
   };
 
   const filteredRecipes = useMemo(() => {
-    return recipes.filter((r) =>
-      matchesRecipeFilters(r, {
+    return recipes.filter((r) => {
+      if (myDishesOnly && !r.isCustom) return false;
+      return matchesRecipeFilters(r, {
         budget: selectedBudget,
         time: selectedTime,
         skill: selectedSkill,
         searchQuery,
-      })
-    );
-  }, [recipes, selectedBudget, selectedTime, selectedSkill, searchQuery]);
+      });
+    });
+  }, [recipes, myDishesOnly, selectedBudget, selectedTime, selectedSkill, searchQuery]);
 
   const displayedRecipes = useMemo(
     () => (isLoading && recipes.length === 0 ? [] : filteredRecipes),
@@ -217,12 +219,14 @@ export default function DecideScreen() {
   );
 
   const hasActiveFiltersOrSearch =
+    myDishesOnly ||
     selectedBudget !== 'all' ||
     selectedTime !== 'all' ||
     selectedSkill !== 'all' ||
     searchQuery.trim().length > 0;
 
   const clearAllFilters = () => {
+    setMyDishesOnly(false);
     setSearchQuery('');
     setSelectedBudget('all');
     setSelectedTime('all');
@@ -451,6 +455,28 @@ export default function DecideScreen() {
               </TouchableOpacity>
             );
           })}
+          <TouchableOpacity
+            onPress={() => {
+              animateFilterChange();
+              setMyDishesOnly((prev) => !prev);
+            }}
+            style={[
+              styles.pill,
+              myDishesOnly && {
+                backgroundColor: '#22C55E',
+                borderColor: '#22C55E',
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                myDishesOnly && { color: '#0A0F0D', fontWeight: '700' },
+              ]}
+            >
+              My Dishes
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
       </View>
 
@@ -463,10 +489,63 @@ export default function DecideScreen() {
       </View>
 
       {/* Section Title */}
-      <View style={[styles.listHeaderRow, { paddingHorizontal: horizontalPadding }]}>
+      <View
+        style={[
+          styles.listHeaderRow,
+          {
+            paddingHorizontal: horizontalPadding,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          },
+        ]}
+      >
         <Text style={styles.listHeaderTitle}>
-          Everyday Ulam Ideas ({isLoading && recipes.length === 0 ? '…' : displayedRecipes.length})
+          {myDishesOnly ? 'My Dishes' : 'Everyday Ulam Ideas'} (
+          {isLoading && recipes.length === 0 ? '…' : displayedRecipes.length})
         </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {myDishesOnly && displayedRecipes.length > 0 && (
+            <TouchableOpacity
+              onPress={() => router.push('/backup?from=decide' as any)}
+              activeOpacity={0.85}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 16,
+              }}
+            >
+              <Ionicons name="cloud-upload-outline" size={15} color={colors.textPrimary} />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textPrimary }}>
+                Backup
+              </Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={() => router.push('/recipe/create' as any)}
+            activeOpacity={0.85}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              backgroundColor: '#22C55E',
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 16,
+            }}
+          >
+            <Ionicons name="add" size={16} color="#0A0F0D" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0A0F0D' }}>
+              Add Dish
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Skeleton while loading */}
@@ -506,18 +585,45 @@ export default function DecideScreen() {
           ListHeaderComponent={listHeader}
           ListEmptyComponent={
             !isLoading ? (
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyEmoji}>🍳</Text>
-                <Text style={styles.emptyTitle}>Walang match</Text>
-                <Text style={styles.emptyBody}>
-                  No dishes found for your current search and filters.
-                </Text>
-                {hasActiveFiltersOrSearch && (
-                  <TouchableOpacity onPress={clearAllFilters} style={styles.clearBtn}>
-                    <Text style={styles.clearBtnText}>Clear search & filters</Text>
+              myDishesOnly ? (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyEmoji}>📝</Text>
+                  <Text style={styles.emptyTitle}>No custom dishes yet</Text>
+                  <Text style={styles.emptyBody}>
+                    Save your family favorites offline with photos, ingredients, and custom steps.
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => router.push('/recipe/create' as any)}
+                    style={[
+                      styles.clearBtn,
+                      { backgroundColor: '#22C55E', borderColor: '#22C55E' },
+                    ]}
+                  >
+                    <Text style={[styles.clearBtnText, { color: '#0A0F0D', fontWeight: '800' }]}>
+                      Add Your First Dish
+                    </Text>
                   </TouchableOpacity>
-                )}
-              </View>
+                  <TouchableOpacity
+                    onPress={() => router.push('/backup?from=decide' as any)}
+                    style={[styles.clearBtn, { marginTop: 8 }]}
+                  >
+                    <Text style={styles.clearBtnText}>Restore from Backup</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyEmoji}>🍳</Text>
+                  <Text style={styles.emptyTitle}>Walang match</Text>
+                  <Text style={styles.emptyBody}>
+                    No dishes found for your current search and filters.
+                  </Text>
+                  {hasActiveFiltersOrSearch && (
+                    <TouchableOpacity onPress={clearAllFilters} style={styles.clearBtn}>
+                      <Text style={styles.clearBtnText}>Clear search & filters</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )
             ) : null
           }
           initialNumToRender={Math.max(displayedRecipes.length, 50)}

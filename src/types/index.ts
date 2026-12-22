@@ -41,6 +41,7 @@ export interface Recipe {
   accentColor: string;
   iconName: string;
   imageUri?: string;
+  coverPreset?: string;
   isCustom?: boolean;
   whyItFits: string;
   ingredients: RecipeIngredient[];

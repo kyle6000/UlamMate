@@ -1,4 +1,5 @@
 import { ImageSourcePropType } from 'react-native';
+import { recipeImages as WIKIMEDIA_RECIPE_IMAGES } from '../assets/recipeImages';
 
 const RECIPE_IMAGES: Record<string, ImageSourcePropType> = {
   'ginisang-sardinas-egg': require('../../assets/images/dishes/ginisang-sardinas-egg.jpg'),
@@ -49,5 +50,5 @@ export function getRecipeImage(
   if (customImageUri) {
     return { uri: customImageUri };
   }
-  return RECIPE_IMAGES[recipeId];
+  return RECIPE_IMAGES[recipeId] ?? WIKIMEDIA_RECIPE_IMAGES[recipeId];
 }

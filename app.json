@@ -4,7 +4,7 @@
                  "slug": "ulammate",
                  "owner": "isoldexyzs-team",
                  "scheme": "ulammate",
-                 "version": "1.1.0",
+                 "version": "1.2.0",
                  "orientation": "portrait",
                  "icon": "./assets/icon.png",
                  "userInterfaceStyle": "automatic",
@@ -14,14 +14,13 @@
                          },
                  "android": {
                                  "package": "com.ulammate.app",
-                                 "versionCode": 3,
+                                 "versionCode": 4,
                                  "allowBackup": false,
                                  "backgroundColor": "#FAF6F0",
                                  "adaptiveIcon": {
                                                       "foregroundImage": "./assets/android-icon-foreground.png",
                                                       "backgroundColor": "#FBEFC9"
                                                   },
-                                 "predictiveBackGestureEnabled": false,
                                  "permissions": [
                                      "android.permission.POST_NOTIFICATIONS",
                                      "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -39,7 +38,7 @@
                  "updates": {
                                  "url": "https://u.expo.dev/5f38b3f7-36d4-4aed-9737-c208ebf408ff"
                              },
-                 "runtimeVersion": "1.1.0",
+                 "runtimeVersion": "1.2.0",
                  "plugins": [
                                  "expo-router",
                                  "expo-sqlite",
@@ -55,7 +54,14 @@
                                  ],
                                  "expo-audio",
                                  "expo-asset",
-                                 "expo-image-picker",
+                                 [
+                                     "expo-image-picker",
+                                     {
+                                         "photosPermission": "Allow UlamMate to access your photos so you can attach pictures to your custom dishes.",
+                                         "cameraPermission": "Allow UlamMate to use your camera so you can take photos of your custom dishes.",
+                                         "microphonePermission": false
+                                     }
+                                 ],
                                  [
                                      "expo-notifications",
                                      {

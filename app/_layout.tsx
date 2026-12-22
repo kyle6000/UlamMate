@@ -41,6 +41,7 @@ import {
   ensureAndroidNotificationChannel,
 } from '../src/utils/notifications';
 import { AnimatedPalayokSplash } from '../src/components/AnimatedPalayokSplash';
+import { checkAppUpdate } from '../src/utils/checkAppUpdate';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -119,6 +120,10 @@ function RootLayoutContent() {
       }
     }
     bootstrap();
+  }, []);
+
+  useEffect(() => {
+    checkAppUpdate();
   }, []);
 
   const handleSplashLayoutReady = useCallback(() => {
@@ -214,6 +219,28 @@ function RootLayoutContent() {
               />
               <Stack.Screen
                 name="basics"
+                options={{
+                  headerShown: false,
+                  presentation: 'card',
+                  freezeOnBlur: true,
+                  animation: 'slide_from_right',
+                  gestureEnabled: true,
+                  contentStyle: { backgroundColor: colors.background },
+                }}
+              />
+              <Stack.Screen
+                name="backup"
+                options={{
+                  headerShown: false,
+                  presentation: 'card',
+                  freezeOnBlur: true,
+                  animation: 'slide_from_right',
+                  gestureEnabled: true,
+                  contentStyle: { backgroundColor: colors.background },
+                }}
+              />
+              <Stack.Screen
+                name="recipe/create"
                 options={{
                   headerShown: false,
                   presentation: 'card',

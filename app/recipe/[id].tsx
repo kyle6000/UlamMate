@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -94,18 +94,27 @@ export default function RecipeDetailScreen() {
   // Keep screen awake while on recipe screen
   useKeepAwake();
 
-  useEffect(() => {
-    async function load() {
-      if (!id) return;
-      const found = await getRecipeById(id);
-      if (found) {
-        setRecipe(found);
-        setTargetServings(Math.max(1, found.servings || 1));
-      }
-      setLoading(false);
+  const loadRecipe = useCallback(async () => {
+    if (!id) return;
+    const found = await getRecipeById(id);
+    if (found) {
+      setRecipe(found);
+      setTargetServings(Math.max(1, found.servings || 1));
     }
-    load();
+    setLoading(false);
   }, [id]);
+
+  useEffect(() => {
+    loadRecipe();
+  }, [loadRecipe]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (id?.startsWith('custom-')) {
+        loadRecipe();
+      }
+    }, [id, loadRecipe])
+  );
 
   // Stop speech when unmounting or changing steps/mode
   const stopSpeech = useCallback(() => {
@@ -518,9 +527,29 @@ export default function RecipeDetailScreen() {
               <Text style={styles.whyText}>{recipe.whyItFits}</Text>
             </View>
 
-            {/* Custom Dish Actions (Delete) */}
-            {recipe.isCustom && (
+            {/* Custom Dish Actions (Edit & Delete) */}
+            {(recipe.isCustom || recipe.id.startsWith('custom-')) && (
               <View style={styles.customActionsRow}>
+                <TouchableOpacity
+                  onPress={() =>
+                    router.push(`/recipe/create?editId=${encodeURIComponent(recipe.id)}` as any)
+                  }
+                  style={[
+                    styles.customDeleteBtn,
+                    {
+                      borderColor: '#22C55E',
+                      backgroundColor: 'rgba(34, 197, 94, 0.12)',
+                      flex: 1,
+                    },
+                  ]}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="create-outline" size={15} color="#22C55E" />
+                  <Text style={[styles.customDeleteText, { color: '#22C55E' }]}>
+                    Edit
+                  </Text>
+                </TouchableOpacity>
+
                 <TouchableOpacity
                   onPress={() => {
                     const doDelete = async () => {
@@ -545,7 +574,7 @@ export default function RecipeDetailScreen() {
                       ]
                     );
                   }}
-                  style={styles.customDeleteBtn}
+                  style={[styles.customDeleteBtn, { flex: 1 }]}
                   activeOpacity={0.85}
                 >
                   <Ionicons name="trash-outline" size={15} color={colors.danger} />

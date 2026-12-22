@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { deleteDishImageFile } from '../utils/customDishMedia';
 import {
   Recipe,
   PantryCategory,
@@ -183,6 +184,30 @@ export async function initDatabase(): Promise<void> {
             custom_price REAL NOT NULL,
             updated_at TEXT NOT NULL
           );
+
+          CREATE TABLE IF NOT EXISTS user_recipes (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            subtitle TEXT,
+            category TEXT,
+            budgetTier TEXT,
+            estimatedCostPhp INTEGER,
+            prepTimeMins INTEGER,
+            cookTimeMins INTEGER,
+            totalTimeMins INTEGER,
+            timeBucket TEXT,
+            skillLevel TEXT,
+            servings INTEGER,
+            accentColor TEXT,
+            iconName TEXT,
+            image_uri TEXT,
+            cover_preset TEXT,
+            whyItFits TEXT,
+            dataJson TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+
+          CREATE INDEX IF NOT EXISTS idx_user_recipes_category ON user_recipes (category);
         `);
 
         // Versioned migration and seed check
@@ -195,7 +220,7 @@ export async function initDatabase(): Promise<void> {
           'SELECT COUNT(*) as cnt FROM recipes'
         )) as { cnt: number } | null;
 
-        if (!versionRow || versionRow.value !== '2.2' || !countRow || countRow.cnt === 0) {
+        if (!versionRow || versionRow.value !== '2.3' || !countRow || countRow.cnt === 0) {
           const recipes: Recipe[] = recipesData.recipes as unknown as Recipe[];
           await sqliteDb.withTransactionAsync(async () => {
             for (const r of recipes) {
@@ -228,7 +253,7 @@ export async function initDatabase(): Promise<void> {
 
             await sqliteDb.runAsync(
               'INSERT OR REPLACE INTO system_meta (key, value) VALUES (?, ?)',
-              ['schema_version', '2.2']
+              ['schema_version', '2.3']
             );
           });
         }
@@ -245,28 +270,174 @@ export async function initDatabase(): Promise<void> {
 }
 
 /**
- * Custom User-Logged Recipes (stored in AsyncStorage and merged into Decide)
+ * Custom User-Logged Recipes (stored in SQLite `user_recipes` on native,
+ * separate from built-in recipes so updates never wipe user dishes,
+ * with AsyncStorage fallback for web).
  */
+function normalizeCustomRecipe(recipe: Recipe): Recipe {
+  const id = recipe.id.startsWith('custom-')
+    ? recipe.id
+    : `custom-${recipe.id.replace(/^custom_?/, '')}`;
+  return {
+    ...recipe,
+    id,
+    isCustom: true,
+    imageUri: recipe.imageUri || undefined,
+    coverPreset: recipe.coverPreset || 'adobo',
+  };
+}
+
 export async function getCustomRecipes(): Promise<Recipe[]> {
+  await initDatabase();
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      const rows = (await sqliteDb.getAllAsync(
+        'SELECT dataJson, image_uri, cover_preset FROM user_recipes ORDER BY updated_at DESC'
+      )) as { dataJson: string; image_uri: string | null; cover_preset: string | null }[];
+
+      if (rows && rows.length > 0) {
+        return rows.map((row) => {
+          const parsed = JSON.parse(row.dataJson) as Recipe;
+          return normalizeCustomRecipe({
+            ...parsed,
+            imageUri: row.image_uri ?? parsed.imageUri ?? undefined,
+            coverPreset: row.cover_preset ?? parsed.coverPreset ?? 'adobo',
+          });
+        });
+      }
+
+      // One-time migration from legacy AsyncStorage custom recipes if table is empty
+      const legacyJson = await AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_RECIPES);
+      if (legacyJson) {
+        const legacy = (JSON.parse(legacyJson) as Recipe[]).map(normalizeCustomRecipe);
+        if (legacy.length > 0) {
+          const now = new Date().toISOString();
+          for (const r of legacy) {
+            await sqliteDb.runAsync(
+              `INSERT OR REPLACE INTO user_recipes (
+                id, title, subtitle, category, budgetTier, estimatedCostPhp,
+                prepTimeMins, cookTimeMins, totalTimeMins, timeBucket, skillLevel,
+                servings, accentColor, iconName, image_uri, cover_preset,
+                whyItFits, dataJson, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [
+                r.id,
+                r.title ?? '',
+                r.subtitle ?? '',
+                r.category ?? '',
+                r.budgetTier ?? '₱',
+                r.estimatedCostPhp ?? 0,
+                r.prepTimeMins ?? 0,
+                r.cookTimeMins ?? 0,
+                r.totalTimeMins ?? 0,
+                r.timeBucket ?? '30 mins',
+                r.skillLevel ?? 'Beginner',
+                r.servings ?? 1,
+                r.accentColor ?? '#E05A2B',
+                r.iconName ?? 'restaurant-outline',
+                r.imageUri ?? null,
+                r.coverPreset ?? 'adobo',
+                r.whyItFits ?? '',
+                JSON.stringify(r),
+                now,
+              ]
+            );
+          }
+          return legacy;
+        }
+      }
+      return [];
+    } catch (e) {
+      console.warn('SQLite getCustomRecipes fallback:', e);
+    }
+  }
+
   try {
     const json = await AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_RECIPES);
-    return json ? (JSON.parse(json) as Recipe[]) : [];
+    return json ? (JSON.parse(json) as Recipe[]).map(normalizeCustomRecipe) : [];
   } catch {
     return [];
   }
 }
 
 export async function saveCustomRecipe(recipe: Recipe): Promise<void> {
+  await initDatabase();
+  const normalized = normalizeCustomRecipe(recipe);
   const existing = await getCustomRecipes();
-  const filtered = existing.filter((r) => r.id !== recipe.id);
+  const previous = existing.find((r) => r.id === normalized.id);
+  const updatedAt = new Date().toISOString();
+
+  // Delete orphaned local image if replaced or removed
+  if (
+    previous?.imageUri &&
+    previous.imageUri !== normalized.imageUri
+  ) {
+    await deleteDishImageFile(previous.imageUri);
+  }
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.runAsync(
+        `INSERT OR REPLACE INTO user_recipes (
+          id, title, subtitle, category, budgetTier, estimatedCostPhp,
+          prepTimeMins, cookTimeMins, totalTimeMins, timeBucket, skillLevel,
+          servings, accentColor, iconName, image_uri, cover_preset,
+          whyItFits, dataJson, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          normalized.id,
+          normalized.title ?? '',
+          normalized.subtitle ?? '',
+          normalized.category ?? '',
+          normalized.budgetTier ?? '₱',
+          normalized.estimatedCostPhp ?? 0,
+          normalized.prepTimeMins ?? 0,
+          normalized.cookTimeMins ?? 0,
+          normalized.totalTimeMins ?? 0,
+          normalized.timeBucket ?? '30 mins',
+          normalized.skillLevel ?? 'Beginner',
+          normalized.servings ?? 1,
+          normalized.accentColor ?? '#E05A2B',
+          normalized.iconName ?? 'restaurant-outline',
+          normalized.imageUri ?? null,
+          normalized.coverPreset ?? 'adobo',
+          normalized.whyItFits ?? '',
+          JSON.stringify(normalized),
+          updatedAt,
+        ]
+      );
+    } catch (e) {
+      console.warn('SQLite saveCustomRecipe fallback:', e);
+    }
+  }
+
+  const filtered = existing.filter((r) => r.id !== normalized.id);
   await AsyncStorage.setItem(
     STORAGE_KEYS.CUSTOM_RECIPES,
-    JSON.stringify([recipe, ...filtered])
+    JSON.stringify([normalized, ...filtered])
   );
 }
 
 export async function deleteCustomRecipe(id: string): Promise<void> {
+  await initDatabase();
   const existing = await getCustomRecipes();
+  const target = existing.find((r) => r.id === id);
+
+  if (target?.imageUri) {
+    await deleteDishImageFile(target.imageUri);
+  }
+
+  if (sqliteDb && Platform.OS !== 'web') {
+    try {
+      await sqliteDb.runAsync('DELETE FROM user_recipes WHERE id = ?', [id]);
+      await sqliteDb.runAsync('DELETE FROM bookmarks WHERE recipeId = ?', [id]);
+      await sqliteDb.runAsync('DELETE FROM meal_plans WHERE recipe_id = ?', [id]);
+    } catch (e) {
+      console.warn('SQLite deleteCustomRecipe fallback:', e);
+    }
+  }
+
   const filtered = existing.filter((r) => r.id !== id);
   await AsyncStorage.setItem(
     STORAGE_KEYS.CUSTOM_RECIPES,
