@@ -18,6 +18,7 @@ import Animated, {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { useTheme, ThemeMode } from './ThemeContext';
 
@@ -311,7 +312,7 @@ export const SideNavProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
             <View style={[styles.drawerFooter, { borderTopColor: colors.border }]}>
               <Text style={[styles.drawerVersion, { color: colors.textMuted }]}>
-                UlamMate v1.1.0
+                UlamMate v{Constants.expoConfig?.version ?? '1.2.0'}
               </Text>
             </View>
           </Animated.View>

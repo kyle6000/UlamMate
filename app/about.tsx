@@ -12,6 +12,7 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { ThemeColors } from '../src/constants/theme';
 import { useTheme } from '../src/context/ThemeContext';
 import { useSideNav } from '../src/context/SideNavContext';
@@ -31,7 +32,6 @@ export default function AboutScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [notifsEnabled, setNotifsEnabled] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
-  const [creditsExpanded, setCreditsExpanded] = useState(false);
 
   useEffect(() => {
     getSavedNotificationsEnabled().then(setNotifsEnabled);
@@ -201,53 +201,6 @@ export default function AboutScreen() {
           )}
         </View>
 
-        {/* Photo Credits (Collapsible) */}
-        <View style={[styles.infoSection, shadows.card]}>
-          <TouchableOpacity
-            onPress={() => setCreditsExpanded((prev) => !prev)}
-            style={styles.creditsHeaderRow}
-            activeOpacity={0.8}
-          >
-            <View style={styles.featureTextCol}>
-              <Text style={styles.sectionHeading}>Photo Credits</Text>
-              <Text style={styles.featureDesc}>
-                Wikimedia Commons attributions (all images resized for mobile).
-              </Text>
-            </View>
-            <Ionicons
-              name={creditsExpanded ? 'chevron-up' : 'chevron-down'}
-              size={20}
-              color={colors.textSecondary}
-            />
-          </TouchableOpacity>
-
-          {creditsExpanded && (
-            <View style={styles.creditsList}>
-              {[
-                'Adobong Itlog (stand-in) — Chloe Lim · CC BY 2.0',
-                'Tortang Corned Beef — Obsidian Soul · CC0',
-                'Ginisang Upo — RamaGaspar · CC BY-SA 4.0',
-                'Laswa Ilonggo — Kguirnela · CC BY-SA 4.0',
-                'Kansi Bacolod — Nuwordlife0rder · CC BY-SA 4.0',
-                'Pan-Seared Chicken Inasal — Elmer B. Domingo / Aerous · CC BY-SA 3.0',
-                'Ilocano Igado — Joost Nusselder · CC BY 2.0',
-                'Chicken Piaparan — Lokalpedia · CC BY-SA 4.0',
-                'Pork Estofado — Valenzuela400 · CC BY-SA 4.0',
-                'Garlic Beef Salpicao — Chammy17 · CC BY-SA 4.0',
-                'Escabecheng Isda — Obsidian Soul · CC BY-SA 4.0',
-                'Beef Pares — Obsidian Soul · CC0',
-                'Ginisang Ampalaya with Egg — FBenjr123 · CC BY-SA 4.0',
-                'Paksiw na Bangus — Ramon FVelasquez · CC0',
-                'Ginataang Kalabasa at Sitaw — Judgefloro · CC BY-SA 4.0',
-              ].map((line) => (
-                <Text key={line} style={styles.creditItem}>
-                  • {line} · resized for mobile
-                </Text>
-              ))}
-            </View>
-          )}
-        </View>
-
         {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>
@@ -257,7 +210,7 @@ export default function AboutScreen() {
             © 2026 UlamMate · Developed by Kyle Benjamin
           </Text>
           <Text style={styles.footerVersionText}>
-            Version 1.1.0
+            Version {Constants.expoConfig?.version ?? '1.2.0'}
           </Text>
         </View>
       </ScrollView>
@@ -335,23 +288,6 @@ const createStyles = (colors: ThemeColors) =>
     fontWeight: '800',
     color: colors.textPrimary,
     marginBottom: 4,
-  },
-  creditsHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  creditsList: {
-    gap: 6,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  creditItem: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.textSecondary,
   },
   featureRow: {
     flexDirection: 'row',
